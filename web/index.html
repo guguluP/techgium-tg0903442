@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TG0903442 · Hybrid prefetch</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121714;
+      --panel: #1c2420;
+      --ink: #e7f0e8;
+      --muted: #93a399;
+      --line: #314038;
+      --simple: #8fce7a;
+      --medium: #e0c36a;
+      --complex: #e08a4f;
+      --fetch: #d6ff4a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.4 "Avenir Next", "Segoe UI", sans-serif;
+    }
+    header, main, footer { width: min(1180px, calc(100% - 32px)); margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 22px 0 8px;
+    }
+    h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
+    header p, footer { color: var(--muted); margin: 0; }
+    .controls, .metrics { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .results { overflow-x: auto; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+    select, button {
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font: inherit;
+    }
+    button { background: var(--fetch); color: #17200d; border: 0; font-weight: 650; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .stage { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.8fr); gap: 16px; margin-top: 14px; }
+    video { width: 100%; background: #000; border-radius: 12px; aspect-ratio: 16/9; }
+    #grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .seg { background: var(--panel); border-radius: 10px; padding: 8px 10px; border: 1px solid var(--line); min-height: 78px; }
+    .seg header, .seg footer { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .seg strong { display: block; margin: 4px 0; font-size: 14px; }
+    .seg.simple strong { color: var(--simple); }
+    .seg.medium strong { color: var(--medium); }
+    .seg.complex strong { color: var(--complex); }
+    .seg.fetched { outline: 1px solid color-mix(in srgb, var(--fetch) 70%, transparent); }
+    .metrics { margin: 14px 0; }
+    .metrics div, #rule {
+      background: var(--panel);
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-width: 110px;
+    }
+    .metrics span, #rule { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .metrics strong { font-variant-numeric: tabular-nums; font-size: 18px; }
+    #rule { margin-top: 8px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+    #status { min-height: 1.2em; color: var(--muted); }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; margin: 8px 0 28px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    footer { padding-bottom: 28px; font-size: 13px; }
+    @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hybrid prefetch and bit allocation</h1>
+    <p>TG0903442</p>
+  </header>
+  <main>
+    <div class="controls">
+      <label>Session
+        <select id="session">
+          <option value="linear">Linear play</option>
+          <option value="skip">Skip to the hard scene</option>
+        </select>
+      </label>
+      <label>Policy
+        <select id="policy">
+          <option value="baseline">Default ABR</option>
+          <option value="joint">Joint policy</option>
+        </select>
+      </label>
+      <button id="run" type="button">Run</button>
+      <p id="status"></p>
+    </div>
+    <section class="stage">
+      <video id="player" playsinline muted></video>
+      <div id="grid"></div>
+    </section>
+    <section class="metrics">
+      <div><span>Downloaded</span><strong id="bytes">—</strong></div>
+      <div><span>Look-ahead</span><strong id="horizon">—</strong></div>
+      <div><span>Confidence</span><strong id="confidence">—</strong></div>
+      <div><span>Stall</span><strong id="stalls">—</strong></div>
+      <div><span>First frame</span><strong id="ttff">—</strong></div>
+    </section>
+    <p id="rule"></p>
+    <section class="results" id="results"></section>
+  </main>
+  <footer id="sources"></footer>
+  <script src="/dash.all.min.js"></script>
+  <script src="/policy.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

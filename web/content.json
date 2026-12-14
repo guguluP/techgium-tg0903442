@@ -1,0 +1,215 @@
+{
+  "title": "Hybrid prefetch and bit allocation",
+  "pid": "TG0903442",
+  "fps": 30,
+  "width": 1280,
+  "height": 720,
+  "segmentDuration": 2.0,
+  "duration": 24.0,
+  "seekTarget": 8.0,
+  "seekPrior": 0.45,
+  "mezzanine": "work/mezzanine.mp4",
+  "segments": [
+    {
+      "index": 0,
+      "number": 1,
+      "start": 0.0,
+      "end": 2.0,
+      "crfBytes": 245865,
+      "class": "simple",
+      "scene": "Talk",
+      "pWatch": 0.9
+    },
+    {
+      "index": 1,
+      "number": 2,
+      "start": 2.0,
+      "end": 4.0,
+      "crfBytes": 277162,
+      "class": "simple",
+      "scene": "Talk",
+      "pWatch": 0.9
+    },
+    {
+      "index": 2,
+      "number": 3,
+      "start": 4.0,
+      "end": 6.0,
+      "crfBytes": 240018,
+      "class": "simple",
+      "scene": "Talk",
+      "pWatch": 0.9
+    },
+    {
+      "index": 3,
+      "number": 4,
+      "start": 6.0,
+      "end": 8.0,
+      "crfBytes": 247270,
+      "class": "simple",
+      "scene": "Talk",
+      "pWatch": 0.9
+    },
+    {
+      "index": 4,
+      "number": 5,
+      "start": 8.0,
+      "end": 10.0,
+      "crfBytes": 820733,
+      "class": "complex",
+      "scene": "Detail",
+      "pWatch": 0.78
+    },
+    {
+      "index": 5,
+      "number": 6,
+      "start": 10.0,
+      "end": 12.0,
+      "crfBytes": 813143,
+      "class": "complex",
+      "scene": "Detail",
+      "pWatch": 0.78
+    },
+    {
+      "index": 6,
+      "number": 7,
+      "start": 12.0,
+      "end": 14.0,
+      "crfBytes": 813266,
+      "class": "complex",
+      "scene": "Detail",
+      "pWatch": 0.78
+    },
+    {
+      "index": 7,
+      "number": 8,
+      "start": 14.0,
+      "end": 16.0,
+      "crfBytes": 816956,
+      "class": "complex",
+      "scene": "Detail",
+      "pWatch": 0.78
+    },
+    {
+      "index": 8,
+      "number": 9,
+      "start": 16.0,
+      "end": 18.0,
+      "crfBytes": 389945,
+      "class": "simple",
+      "scene": "Motion",
+      "pWatch": 0.78
+    },
+    {
+      "index": 9,
+      "number": 10,
+      "start": 18.0,
+      "end": 20.0,
+      "crfBytes": 544045,
+      "class": "medium",
+      "scene": "Motion",
+      "pWatch": 0.78
+    },
+    {
+      "index": 10,
+      "number": 11,
+      "start": 20.0,
+      "end": 22.0,
+      "crfBytes": 526795,
+      "class": "medium",
+      "scene": "Motion",
+      "pWatch": 0.78
+    },
+    {
+      "index": 11,
+      "number": 12,
+      "start": 22.0,
+      "end": 24.0,
+      "crfBytes": 561754,
+      "class": "medium",
+      "scene": "Motion",
+      "pWatch": 0.78
+    }
+  ],
+  "representations": [
+    {
+      "id": "0",
+      "bandwidth": 400000,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "1",
+      "bandwidth": 900000,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "2",
+      "bandwidth": 1600000,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "id": "3",
+      "bandwidth": 2400000,
+      "width": 1280,
+      "height": 720
+    }
+  ],
+  "rungGuide": {
+    "simpleMaxQuality": 1,
+    "complexMinQuality": 3
+  },
+  "probe": {
+    "simple": [
+      {
+        "id": "0",
+        "bandwidth": 400000,
+        "vmaf": 68.95
+      },
+      {
+        "id": "1",
+        "bandwidth": 900000,
+        "vmaf": 85.8
+      },
+      {
+        "id": "2",
+        "bandwidth": 1600000,
+        "vmaf": 91.35
+      },
+      {
+        "id": "3",
+        "bandwidth": 2400000,
+        "vmaf": 93.8
+      }
+    ],
+    "complex": [
+      {
+        "id": "0",
+        "bandwidth": 400000,
+        "vmaf": 37.2
+      },
+      {
+        "id": "1",
+        "bandwidth": 900000,
+        "vmaf": 65.74
+      },
+      {
+        "id": "2",
+        "bandwidth": 1600000,
+        "vmaf": 82.16
+      },
+      {
+        "id": "3",
+        "bandwidth": 2400000,
+        "vmaf": 89.95
+      }
+    ]
+  },
+  "sources": [
+    "Akiyo CIF, Xiph.org derf test sequence",
+    "Jellyfish, jell.yfish.us test clip",
+    "Sintel, Blender Foundation, CC-BY"
+  ]
+}

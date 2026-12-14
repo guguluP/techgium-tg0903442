@@ -1,0 +1,22 @@
+{
+  "framework": null,
+  "installCommand": "echo skip install",
+  "buildCommand": "mkdir -p public/runs && cp web/index.html web/app.js web/policy.js web/dash.all.min.js web/dash.all.min.js.LICENSE.txt web/content.json web/trace.json public/ && cp runs/summary.json public/runs/summary.json",
+  "outputDirectory": "public",
+  "headers": [
+    {
+      "source": "/media/(.*).m4s",
+      "headers": [
+        { "key": "Content-Type", "value": "video/iso.segment" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/media/(.*).mpd",
+      "headers": [
+        { "key": "Content-Type", "value": "application/dash+xml" },
+        { "key": "Cache-Control", "value": "public, max-age=300" }
+      ]
+    }
+  ]
+}

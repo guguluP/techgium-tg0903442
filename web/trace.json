@@ -1,0 +1,13 @@
+{
+  "name": "opening-burst-then-constrained",
+  "segments": [
+    {
+      "until": 0.9,
+      "kbps": 10000
+    },
+    {
+      "until": 180,
+      "kbps": 2000
+    }
+  ]
+}
