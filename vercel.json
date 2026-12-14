@@ -1,9 +1,26 @@
 {
   "framework": null,
   "installCommand": "echo skip install",
-  "buildCommand": "mkdir -p public/runs && cp web/index.html web/app.js web/policy.js web/dash.all.min.js web/dash.all.min.js.LICENSE.txt web/content.json web/trace.json public/ && cp runs/summary.json public/runs/summary.json",
+  "buildCommand": "mkdir -p public/runs && cp web/index.html web/app.js web/policy.js web/pace-sw.js web/dash.all.min.js web/dash.all.min.js.LICENSE.txt web/content.json web/trace.json web/poster.jpg web/favicon.svg web/robots.txt web/sitemap.xml public/ && cp runs/summary.json public/runs/summary.json",
   "outputDirectory": "public",
   "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self' blob:; worker-src 'self'; connect-src 'self'" }
+      ]
+    },
+    {
+      "source": "/pace-sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "Service-Worker-Allowed", "value": "/" }
+      ]
+    },
     {
       "source": "/media/(.*).m4s",
       "headers": [

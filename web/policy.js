@@ -36,15 +36,17 @@
     profile: "auto",
     mode: "balanced",
     kind: "joint",
+    learned: null,
   };
 
-  function priorFor(seg) {
+  function priorFor(seg, index) {
     if (state.profile === "linear") return 0.92;
     if (state.profile === "skip-heavy") {
-      if (seg.scene === "Talk") return 0.35;
-      if (seg.scene === "Detail") return 0.9;
+      if (seg.scene === "Talk" || seg.scene === "Talking head") return 0.35;
+      if (seg.scene === "Detail" || seg.scene === "High detail") return 0.9;
       return 0.75;
     }
+    if (state.learned && state.learned[index] != null) return state.learned[index];
     return seg.pWatch;
   }
 
@@ -53,8 +55,9 @@
     state.profile = PROFILES[opts.profile] ? opts.profile : "auto";
     state.mode = MODES[opts.mode] ? opts.mode : "balanced";
     state.kind = ["joint", "content", "prefetch"].includes(opts.kind) ? opts.kind : "joint";
+    state.learned = Array.isArray(opts.learned) ? opts.learned : null;
     state.content = content;
-    state.pWatch = content.segments.map((seg) => priorFor(seg));
+    state.pWatch = content.segments.map((seg, index) => priorFor(seg, index));
     const profile = PROFILES[state.profile];
     state.horizon = profile.horizon * MODES[state.mode].horizonScale;
     state.confidence = profile.confidence;
@@ -123,6 +126,11 @@
       if (seg.end <= to - 0.05) state.pWatch[index] = 0;
       else if (seg.start >= to - 0.05 && seg.start < to + state.horizon) state.pWatch[index] = 0.94;
     });
+  }
+
+  function onPause() {
+    state.horizon = Math.max(2, state.horizon - 0.5);
+    state.confidence = Math.max(0.3, state.confidence - 0.04);
   }
 
   function noteDownload(segmentIndex, repId, bandwidth) {
@@ -231,6 +239,7 @@
     reset,
     onPlayhead,
     onSeek,
+    onPause,
     noteDownload,
     noteThroughput,
     decide,

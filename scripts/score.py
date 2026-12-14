@@ -197,7 +197,7 @@ def score_run(content: dict, run_id: str) -> dict:
     width = content["width"]
     height = content["height"]
     fps = content["fps"]
-    mezz = ROOT / content["mezzanine"]
+    mezz = ROOT / content.get("mezzanine", "work/mezzanine.mp4")
     dist_parts = []
     ref_parts = []
     segment_report = []
@@ -276,10 +276,10 @@ def score_run(content: dict, run_id: str) -> dict:
 
 def main() -> None:
     content = json.loads((WEB / "content.json").read_text())
-    mezz = ROOT / content["mezzanine"]
+    mezz = ROOT / content.get("mezzanine", "work/mezzanine.mp4")
     if not mezz.exists():
         raise SystemExit(
-            f"Cannot score: reference video {content['mezzanine']} is not in this clone "
+            f"Cannot score: reference video {mezz} is not in this clone "
             "(it is gitignored). Run python3 scripts/prepare.py to rebuild it (needs "
             "internet for the source clips plus ffmpeg with libx264 and libvmaf), "
             "or use the recorded runs/summary.json table."

@@ -8,7 +8,6 @@
   "duration": 24.0,
   "seekTarget": 8.0,
   "seekPrior": 0.45,
-  "mezzanine": "work/mezzanine.mp4",
   "segments": [
     {
       "index": 0,
@@ -17,7 +16,7 @@
       "end": 2.0,
       "crfBytes": 245865,
       "class": "simple",
-      "scene": "Talk",
+      "scene": "Talking head",
       "pWatch": 0.9
     },
     {
@@ -27,7 +26,7 @@
       "end": 4.0,
       "crfBytes": 277162,
       "class": "simple",
-      "scene": "Talk",
+      "scene": "Talking head",
       "pWatch": 0.9
     },
     {
@@ -37,7 +36,7 @@
       "end": 6.0,
       "crfBytes": 240018,
       "class": "simple",
-      "scene": "Talk",
+      "scene": "Talking head",
       "pWatch": 0.9
     },
     {
@@ -47,7 +46,7 @@
       "end": 8.0,
       "crfBytes": 247270,
       "class": "simple",
-      "scene": "Talk",
+      "scene": "Talking head",
       "pWatch": 0.9
     },
     {
@@ -57,7 +56,7 @@
       "end": 10.0,
       "crfBytes": 820733,
       "class": "complex",
-      "scene": "Detail",
+      "scene": "High detail",
       "pWatch": 0.78
     },
     {
@@ -67,7 +66,7 @@
       "end": 12.0,
       "crfBytes": 813143,
       "class": "complex",
-      "scene": "Detail",
+      "scene": "High detail",
       "pWatch": 0.78
     },
     {
@@ -77,7 +76,7 @@
       "end": 14.0,
       "crfBytes": 813266,
       "class": "complex",
-      "scene": "Detail",
+      "scene": "High detail",
       "pWatch": 0.78
     },
     {
@@ -87,7 +86,7 @@
       "end": 16.0,
       "crfBytes": 816956,
       "class": "complex",
-      "scene": "Detail",
+      "scene": "High detail",
       "pWatch": 0.78
     },
     {
@@ -97,7 +96,7 @@
       "end": 18.0,
       "crfBytes": 389945,
       "class": "simple",
-      "scene": "Motion",
+      "scene": "Action",
       "pWatch": 0.78
     },
     {
@@ -107,7 +106,7 @@
       "end": 20.0,
       "crfBytes": 544045,
       "class": "medium",
-      "scene": "Motion",
+      "scene": "Action",
       "pWatch": 0.78
     },
     {
@@ -117,7 +116,7 @@
       "end": 22.0,
       "crfBytes": 526795,
       "class": "medium",
-      "scene": "Motion",
+      "scene": "Action",
       "pWatch": 0.78
     },
     {
@@ -127,7 +126,7 @@
       "end": 24.0,
       "crfBytes": 561754,
       "class": "medium",
-      "scene": "Motion",
+      "scene": "Action",
       "pWatch": 0.78
     }
   ],
@@ -205,11 +204,51 @@
         "bandwidth": 2400000,
         "vmaf": 89.95
       }
+    ],
+    "medium": [
+      {
+        "id": "0",
+        "bandwidth": 400000,
+        "vmaf": 59.14
+      },
+      {
+        "id": "1",
+        "bandwidth": 900000,
+        "vmaf": 84.45
+      },
+      {
+        "id": "2",
+        "bandwidth": 1600000,
+        "vmaf": 92.01
+      },
+      {
+        "id": "3",
+        "bandwidth": 2400000,
+        "vmaf": 95.18
+      }
     ]
   },
   "sources": [
     "Akiyo CIF, Xiph.org derf test sequence",
     "Jellyfish, jell.yfish.us test clip",
     "Sintel, Blender Foundation, CC-BY"
-  ]
+  ],
+  "watchPrior": {
+    "sessions": 4,
+    "source": "logged lab runs of linear and skip playback",
+    "pWatch": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  }
 }

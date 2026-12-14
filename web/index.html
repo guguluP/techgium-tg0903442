@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TG0903442 · Hybrid prefetch</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23d6ff4a%27/%3E%3C/svg%3E">
+  <meta name="description" content="Hybrid predictive prefetch and content-aware bit allocation. The score is average VMAF on played frames divided by every byte downloaded, including unwatched prefetch.">
+  <meta property="og:title" content="TG0903442 · Hybrid prefetch">
+  <meta property="og:description" content="Same title and the same bandwidth trace. Default ABR against a policy that fetches likely segments and spends the saved bytes on hard scenes.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://techgium-tg0903442.vercel.app/">
+  <meta property="og:image" content="https://techgium-tg0903442.vercel.app/poster.jpg">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
     :root {
       color-scheme: dark;
@@ -68,7 +74,18 @@
     .seg.fetched { outline: 1px solid color-mix(in srgb, var(--fetch) 70%, transparent); }
     .metrics { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
     .metrics div, #rule { background: var(--panel); border-radius: 10px; padding: 8px 12px; min-width: 0; }
-    .metrics span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .metrics { min-height: 74px; }
+    .metrics span { display: block; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .banner { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #243028; }
+    .intro { color: var(--muted); margin: 0 0 12px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .actions button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); font-weight: 550; }
+    .hero { font-size: 42px; line-height: 1; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
+    #gain { color: var(--fetch); margin: 6px 0 12px; }
+    #chart { width: 100%; height: 120px; background: var(--panel); border-radius: 10px; display: block; }
+    #scrub { width: 100%; }
+    tr.live { background: #243028; }
+    footer { padding: 8px 0 36px; font-size: 14px; line-height: 1.45; text-align: left; }
     .metrics strong { font-variant-numeric: tabular-nums; font-size: 16px; white-space: nowrap; }
     #rule { display: block; margin: 10px 0 0; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
     table { width: 100%; min-width: 720px; border-collapse: collapse; margin: 8px 0 28px; }
@@ -101,7 +118,7 @@
       .seg { min-height: 66px; padding: 7px 9px; }
       .metrics { gap: 6px; margin-top: 10px; }
       .metrics div { padding: 7px 9px; }
-      .metrics span { font-size: 10px; }
+      .metrics span { font-size: 13px; letter-spacing: 0; }
       .metrics strong { font-size: 16px; }
       #rule { font-size: 12px; padding: 8px 10px; }
       table { min-width: 660px; font-size: 13px; }
@@ -116,6 +133,8 @@
     <p>TG0903442</p>
   </header>
   <main>
+    <p class="intro">Pull only the segments this viewer is likely to play, and spend the saved bytes on the hard scenes. The title is a talking head, then a high-detail shot, then action.</p>
+    <p class="banner" id="banner">The pace worker is starting. Until it is active, a run is not on the selected trace.</p>
     <div class="controls">
       <label>Session
         <select id="session">
@@ -157,14 +176,26 @@
       <button id="run" type="button">Run</button>
       <p id="status"></p>
     </div>
+    <div class="actions">
+      <button id="repeat" type="button">3 runs, both policies</button>
+      <button id="stop" type="button">Stop</button>
+      <button id="reset" type="button">Reset</button>
+      <button id="seek-now" type="button">Seek now</button>
+    </div>
     <section class="stage">
-      <video id="player" playsinline muted></video>
+      <div>
+        <video id="player" poster="/poster.jpg" playsinline muted></video>
+        <input id="scrub" type="range" min="0" max="24" step="0.1" value="0" aria-label="Playback position">
+      </div>
       <div id="grid"></div>
     </section>
+    <p class="hero" id="hero">—</p>
+    <p id="gain"></p>
+    <svg id="chart" viewBox="0 0 640 120" role="img" aria-label="Chosen bitrate and buffer over time"></svg>
     <section class="metrics">
       <div><span>Downloaded</span><strong id="bytes">—</strong></div>
-      <div><span>Unwatched</span><strong id="wasted">—</strong></div>
-      <div><span>Look-ahead</span><strong id="horizon">—</strong></div>
+      <div><span title="Bytes fetched for segments this playback did not play.">Unwatched</span><strong id="wasted">—</strong></div>
+      <div><span title="How many seconds ahead the joint policy will fetch. Default ABR keeps about 12 seconds.">Look-ahead</span><strong id="horizon">—</strong></div>
       <div><span>Confidence</span><strong id="confidence">—</strong></div>
       <div><span>Stall</span><strong id="stalls">—</strong></div>
       <div><span>First frame</span><strong id="ttff">—</strong></div>
@@ -176,8 +207,8 @@
     <section class="results" id="results"></section>
   </main>
   <footer id="sources"></footer>
-  <script src="/dash.all.min.js"></script>
-  <script src="/policy.js"></script>
-  <script src="/app.js"></script>
+  <script src="/dash.all.min.js" defer></script>
+  <script src="/policy.js" defer></script>
+  <script src="/app.js" defer></script>
 </body>
 </html>

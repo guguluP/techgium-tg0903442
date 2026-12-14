@@ -36,6 +36,24 @@ let ttff = null;
 let startedAt = 0;
 let fragments = [];
 const shapedOrigin = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+const HISTORY_KEY = "tg0903442-watch-history";
+const TRACES = {
+  recorded: [{ until: 0.9, kbps: 10000 }, { until: 180, kbps: 2000 }],
+  stable: [{ until: 180, kbps: 5000 }],
+  constrained: [{ until: 180, kbps: 1500 }],
+  degrading: [{ until: 6, kbps: 6000 }, { until: 12, kbps: 3000 }, { until: 180, kbps: 1200 }],
+  fluctuating: [
+    { until: 4, kbps: 4000 },
+    { until: 8, kbps: 1000 },
+    { until: 12, kbps: 4000 },
+    { until: 16, kbps: 1000 },
+    { until: 180, kbps: 3000 },
+  ],
+};
+let pacerReady = false;
+let samples = [];
+let finishWait = null;
+const liveLog = [];
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes)) return "—";
@@ -151,6 +169,207 @@ function paintPolicy() {
     : "waiting";
 }
 
+function learnedVector() {
+  const seed = content.watchPrior;
+  if (!seed || !seed.pWatch) return null;
+  const weights = seed.pWatch.map((value) => value * seed.sessions);
+  let sessions = seed.sessions;
+  let extra = [];
+  try {
+    extra = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
+    extra = [];
+  }
+  extra.forEach((row) => {
+    row.forEach((bit, index) => {
+      if (weights[index] != null) weights[index] += bit;
+    });
+    sessions += 1;
+  });
+  return weights.map((value) => value / Math.max(1, sessions));
+}
+
+function rememberRun() {
+  const now = playerEl.currentTime || 0;
+  const played = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, now]];
+  const row = content.segments.map((seg) => {
+    const overlap = played.reduce(
+      (sum, [start, end]) => sum + Math.max(0, Math.min(seg.end, end) - Math.max(seg.start, start)),
+      0
+    );
+    return overlap >= 0.4 ? 1 : 0;
+  });
+  let extra = [];
+  try {
+    extra = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
+    extra = [];
+  }
+  extra.push(row);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(extra.slice(-40)));
+}
+
+function vmafFor(sceneClass, repId) {
+  const rows = (content.probe && content.probe[sceneClass]) || [];
+  const found = rows.find((item) => item.id === String(repId));
+  return found ? found.vmaf : null;
+}
+
+function estimatePerMb(rows, playedSeconds) {
+  const ranges = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, playerEl.currentTime || 0]];
+  let vmafSum = 0;
+  let weight = 0;
+  const byIndex = new Map();
+  rows.forEach((row) => {
+    if (row.kind === "media" && row.number != null) byIndex.set(row.number - 1, row);
+  });
+  content.segments.forEach((seg) => {
+    const overlap = ranges.reduce(
+      (sum, [start, end]) => sum + Math.max(0, Math.min(seg.end, end) - Math.max(seg.start, start)),
+      0
+    );
+    const got = byIndex.get(seg.index);
+    const vmaf = got ? vmafFor(seg.class, got.rep) : null;
+    if (overlap >= 0.08 && vmaf != null) {
+      vmafSum += vmaf * overlap;
+      weight += overlap;
+    }
+  });
+  const downloaded = rows
+    .filter((row) => row.kind === "media" || row.kind === "init")
+    .reduce((sum, row) => sum + (row.bytes || 0), 0);
+  const mean = weight ? vmafSum / weight : null;
+  const perMb = mean != null && downloaded > 0 ? mean / (downloaded / 1_000_000) : null;
+  return { mean, perMb, downloaded, playedSeconds };
+}
+
+function paintLive(rows, downloaded, playedSeconds) {
+  const hero = document.querySelector("#hero");
+  const gain = document.querySelector("#gain");
+  if (!hero || !gain) return;
+  const score = estimatePerMb(rows, playedSeconds);
+  hero.textContent = score.perMb == null ? "—" : score.perMb.toFixed(2);
+  const progress = finished ? "" : "So far. ";
+  const mean = score.mean == null ? "" : ` Mean VMAF ${score.mean.toFixed(1)}.`;
+  gain.textContent = `${progress}VMAF per MB on played frames, divided by every downloaded byte.${mean} ${gainAgainst()}`.trim();
+  return score;
+}
+
+function gainAgainst() {
+  const session = sessionEl.value;
+  const trace = traceEl.value;
+  const base = [...liveLog].reverse().find((row) => row.session === session && row.trace === trace && row.policy === "baseline" && row.done);
+  const joint = [...liveLog].reverse().find((row) => row.session === session && row.trace === trace && row.policy === "joint" && row.done);
+  if (!base || !joint || !base.perMb || !joint.perMb || !base.downloaded) return "";
+  const bytes = ((joint.downloaded - base.downloaded) / base.downloaded) * 100;
+  const perMb = ((joint.perMb - base.perMb) / base.perMb) * 100;
+  const signed = (value) => `${value >= 0 ? "+" : ""}${value.toFixed(0)}%`;
+  return `Against default ABR on this trace: bytes ${signed(bytes)}, VMAF per MB ${signed(perMb)}.`;
+}
+
+function deliveredKbps() {
+  let bytes = 0;
+  let seconds = 0;
+  fragments.forEach((fragment) => {
+    if (fragment.bytes > 0 && fragment.seconds > 0.05) {
+      bytes += fragment.bytes;
+      seconds += fragment.seconds;
+    }
+  });
+  return seconds > 0 ? (bytes * 8) / seconds / 1000 : 0;
+}
+
+function paintBanner() {
+  const banner = document.querySelector("#banner");
+  if (!banner) return;
+  const name = traceEl.options[traceEl.selectedIndex]?.textContent || traceEl.value;
+  if (!pacerReady) {
+    banner.textContent = "Unthrottled. The pace worker is not active, so this run is not on the selected trace.";
+    return;
+  }
+  const measured = deliveredKbps();
+  banner.textContent = `Both policies use “${name}”.${measured ? ` Measured ${Math.round(measured)} kbps.` : ""}`;
+}
+
+function latestRungKbps() {
+  for (let index = fragments.length - 1; index >= 0; index -= 1) {
+    const match = String(fragments[index].url || "").match(/chunk-(.+)-/);
+    if (!match) continue;
+    const rep = content.representations.find((item) => item.id === match[1]);
+    if (rep) return rep.bandwidth / 1000;
+  }
+  return 0;
+}
+
+function drawChart() {
+  const chart = document.querySelector("#chart");
+  if (!chart) return;
+  if (samples.length < 2) {
+    chart.innerHTML = '<text x="16" y="32" fill="#93a399" font-size="14">Bitrate and buffer appear after the first segments.</text>';
+    return;
+  }
+  const width = 640;
+  const height = 120;
+  const pad = 28;
+  const maxT = Math.max(1, samples[samples.length - 1].t);
+  const maxK = Math.max(2400, ...samples.map((sample) => sample.kbps));
+  const maxB = Math.max(4, ...samples.map((sample) => sample.buffer));
+  const xOf = (time) => pad + (time / maxT) * (width - pad - 8);
+  const yK = (kbps) => height - 16 - (kbps / maxK) * (height - 36);
+  const yB = (buffer) => height - 16 - (buffer / maxB) * (height - 36);
+  const pathFor = (key, yOf) => samples.map((sample, index) => `${index ? "L" : "M"}${xOf(sample.t).toFixed(1)},${yOf(sample[key]).toFixed(1)}`).join(" ");
+  chart.innerHTML = `<text x="8" y="16" fill="#e08a4f" font-size="13">bitrate</text><text x="78" y="16" fill="#8fce7a" font-size="13">buffer</text><path d="${pathFor("kbps", yK)}" fill="none" stroke="#e08a4f" stroke-width="2"/><path d="${pathFor("buffer", yB)}" fill="none" stroke="#8fce7a" stroke-width="2"/>`;
+}
+
+function ensurePacer() {
+  if (!("serviceWorker" in navigator)) {
+    pacerReady = false;
+    paintBanner();
+    return Promise.resolve(false);
+  }
+  return navigator.serviceWorker.register("/pace-sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+    if (navigator.serviceWorker.controller) {
+      pacerReady = true;
+      paintBanner();
+      return true;
+    }
+    return new Promise((resolve) => {
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        pacerReady = true;
+        paintBanner();
+        resolve(true);
+      }, { once: true });
+    });
+  });
+}
+
+function armTrace() {
+  const worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+  const trace = TRACES[traceEl.value] || TRACES.recorded;
+  if (!worker) return Promise.resolve();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = window.setTimeout(resolve, 400);
+    channel.port1.onmessage = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    worker.postMessage({ type: "reset", trace }, [channel.port2]);
+  });
+}
+
+function syncControls() {
+  const baseline = policyEl.value === "baseline";
+  profileEl.disabled = baseline;
+  modeEl.disabled = baseline;
+  profileEl.title = baseline
+    ? "Default ABR ignores the viewer profile. Choose Joint, Content-aware, or Prefetch to use it."
+    : "Starting watch prior for Module 1.";
+  modeEl.title = baseline
+    ? "Default ABR ignores preference. Choose Joint or Content-aware to use it."
+    : "How aggressively Module 2 spends bits.";
+}
+
 function showFetch(rows) {
   const mediaBytes = rows
     .filter((row) => row.kind === "media" || row.kind === "init")
@@ -189,6 +408,17 @@ function showFetch(rows) {
     : "—";
   renderGrid(rows);
   paintPolicy();
+  paintLive(rows, mediaBytes, playedSeconds);
+  paintBanner();
+  if (startedAt) {
+    samples.push({
+      t: (performance.now() - startedAt) / 1000,
+      kbps: latestRungKbps(),
+      buffer: snapshotBuffer(),
+    });
+    if (samples.length > 240) samples.shift();
+    drawChart();
+  }
 }
 
 function rowsFromFragments() {
@@ -208,18 +438,6 @@ function rowsFromFragments() {
 
 async function pollBytes() {
   if (!runId) return;
-  if (shapedOrigin) {
-    try {
-      const response = await fetch(`/api/runs/${runId}/bytes`);
-      if (response.ok) {
-        const body = await response.json();
-        showFetch(body.requests);
-        return;
-      }
-    } catch {
-      // The hosted page has no shaped origin, so the player log is the byte count.
-    }
-  }
   showFetch(rowsFromFragments());
 }
 
@@ -297,16 +515,42 @@ function finish(status) {
     fragments,
     policySnapshot: policyActive() ? JointPolicy.snapshot() : null,
   };
+  if (status === "ended") rememberRun();
+  const score = estimatePerMb(rowsFromFragments(), 0);
+  liveLog.push({
+    session: sessionEl.value,
+    policy: policyEl.value,
+    trace: traceEl.value,
+    perMb: score.perMb,
+    downloaded: score.downloaded,
+    mean: score.mean,
+    done: status === "ended",
+  });
+  const settle = (recorded) => {
+    window.__runStatus = status === "ended" ? "done" : "error";
+    if (status === "ended") setStatus(recorded ? "Run recorded" : "Run finished");
+    else if (status === "stopped") setStatus("Stopped");
+    else if (status === "no-playback") setStatus("Playback did not start.");
+    else setStatus("Playback failed. Reload the page and run again.");
+    runButton.disabled = false;
+    [sessionEl, policyEl, profileEl, modeEl, traceEl].forEach((el) => { el.disabled = false; });
+    syncControls();
+    loadResults().catch(() => {});
+    if (finishWait) {
+      const resolve = finishWait;
+      finishWait = null;
+      resolve(status);
+    }
+  };
+  if (!shapedOrigin) {
+    settle(false);
+    return;
+  }
   fetch("/api/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-  }).finally(() => {
-    window.__runStatus = status === "ended" ? "done" : "error";
-    setStatus(status === "ended" ? "Run recorded" : `Stopped: ${status}`);
-    runButton.disabled = false;
-    [sessionEl, policyEl, profileEl, modeEl, traceEl].forEach((el) => { el.disabled = false; });
-  });
+  }).then((response) => settle(response.ok)).catch(() => settle(false));
 }
 
 function bindPlayback() {
@@ -326,7 +570,13 @@ function bindPlayback() {
     closeRange();
     if (ttff != null && stallStart == null) stallStart = performance.now();
   });
-  playerEl.addEventListener("pause", closeRange);
+  playerEl.addEventListener("pause", () => {
+    closeRange();
+    if (policyActive()) {
+      JointPolicy.onPause();
+      applyHorizon();
+    }
+  });
   playerEl.addEventListener("seeking", () => {
     const from = lastTime;
     const to = playerEl.currentTime;
@@ -378,7 +628,8 @@ function settingsFor(policy) {
 }
 
 async function startRun() {
-  if (!content) return;
+  if (!content) return "idle";
+  const done = new Promise((resolve) => { finishWait = resolve; });
   runButton.disabled = true;
   [sessionEl, policyEl, profileEl, modeEl, traceEl].forEach((el) => { el.disabled = true; });
   finished = false;
@@ -390,6 +641,7 @@ async function startRun() {
   stallMs = 0;
   ttff = null;
   fragments = [];
+  samples = [];
   appliedHorizon = 0;
   window.__runStatus = "running";
   runId = params.get("run") || `${sessionEl.value}-${policyEl.value}-${Date.now()}`;
@@ -399,7 +651,12 @@ async function startRun() {
   }
   playerEl.removeAttribute("src");
   if (policyActive()) {
-    JointPolicy.reset(content, { profile: profileEl.value, mode: modeEl.value, kind: policyEl.value });
+    JointPolicy.reset(content, {
+      profile: profileEl.value,
+      mode: modeEl.value,
+      kind: policyEl.value,
+      learned: learnedVector(),
+    });
   }
   player = dashjs.MediaPlayer().create();
   player.updateSettings(settingsFor(policyEl.value));
@@ -417,6 +674,9 @@ async function startRun() {
       startTime: request.startTime,
       duration: request.duration,
       bytes: request.bytesLoaded || request.bytesTotal || null,
+      seconds: request.requestEndDate && request.requestStartDate
+        ? (request.requestEndDate - request.requestStartDate) / 1000
+        : 0,
     });
     const match = String(request.url || "").match(/chunk-(.+)-(\d+)\.m4s/);
     if (policyActive() && match) {
@@ -433,19 +693,17 @@ async function startRun() {
     console.error(event);
     finish("error");
   });
+  await ensurePacer();
+  await armTrace();
   if (shapedOrigin) {
     try {
-      const response = await fetch(
-        `/api/trace?run=${encodeURIComponent(runId)}&trace=${encodeURIComponent(traceEl.value)}`
-      );
-      if (!response.ok) setStatus(`Trace ${traceEl.value} rejected by origin; using recorded trace`);
+      await fetch(`/api/trace?run=${encodeURIComponent(runId)}&trace=${encodeURIComponent(traceEl.value)}`);
     } catch {
-      setStatus("Trace registration failed; using recorded trace");
+      // The pace worker still applies the trace when the origin is absent.
     }
-  } else if (traceEl.value !== "recorded") {
-    setStatus("Trace selection applies to the local origin only");
   }
   startedAt = performance.now();
+  paintBanner();
   setStatus(`${sessionEl.value} · ${policyEl.value} · ${profileEl.value} · ${modeEl.value} · ${traceEl.value}`);
   const manifest = shapedOrigin ? `/s/${runId}/media/stream.mpd` : "/media/stream.mpd";
   player.initialize(playerEl, manifest, true);
@@ -456,7 +714,8 @@ async function startRun() {
   }, 400);
   window.setTimeout(() => {
     if (!finished && (ttff == null || playerEl.currentTime < 0.2)) finish("no-playback");
-  }, 25000);
+  }, 40000);
+  return done;
 }
 
 bindPlayback();
@@ -471,6 +730,18 @@ async function loadResults() {
     <th>Run</th><th>VMAF</th><th>SSIM</th><th>Downloaded</th><th>VMAF / MB</th><th>Stall</th><th>TTFF</th>
   </tr></thead>`;
   const body = document.createElement("tbody");
+  liveLog.filter((row) => row.done).slice(-6).forEach((row) => {
+    const live = document.createElement("tr");
+    live.className = "live";
+    live.innerHTML = `<td>Live · ${row.session} · ${row.policy} · ${row.trace}</td>
+      <td>${row.mean == null ? "—" : row.mean.toFixed(2)}</td>
+      <td>—</td>
+      <td>${formatBytes(row.downloaded)}</td>
+      <td>${row.perMb == null ? "—" : row.perMb.toFixed(2)}</td>
+      <td>—</td>
+      <td>—</td>`;
+    body.appendChild(live);
+  });
   (summary.runs || []).forEach((run) => {
     const row = document.createElement("tr");
     row.innerHTML = `<td>${run.session} · ${run.policy}</td>
@@ -501,9 +772,78 @@ async function boot() {
     const value = params.get(key);
     if (value && [...el.options].some((option) => option.value === value)) el.value = value;
   }
-  runButton.addEventListener("click", () => startRun().catch((err) => finish(String(err))));
-  if (params.get("auto") === "1") startRun().catch((err) => finish(String(err)));
+  syncControls();
+  policyEl.addEventListener("change", syncControls);
+  runButton.addEventListener("click", () => startRun().catch(() => finish("error")));
+  document.querySelector("#stop")?.addEventListener("click", () => {
+    playerEl.pause();
+    finish("stopped");
+  });
+  document.querySelector("#reset")?.addEventListener("click", () => {
+    window.clearInterval(pollTimer);
+    if (player) {
+      player.reset();
+      player = null;
+    }
+    finished = true;
+    finishWait = null;
+    fragments = [];
+    samples = [];
+    playedRanges = [];
+    setStatus("Ready");
+    runButton.disabled = false;
+    syncControls();
+    paintBanner();
+    window.__runStatus = "idle";
+  });
+  document.querySelector("#seek-now")?.addEventListener("click", () => {
+    if (!player) return;
+    closeRange();
+    playerEl.currentTime = content.seekTarget;
+  });
+  document.querySelector("#repeat")?.addEventListener("click", () => {
+    repeatBoth().catch(() => setStatus("The repeated comparison stopped."));
+  });
+  const scrub = document.querySelector("#scrub");
+  if (scrub) {
+    let scrubbing = false;
+    scrub.addEventListener("pointerdown", () => { scrubbing = true; });
+    scrub.addEventListener("change", () => {
+      scrubbing = false;
+      if (playerEl.duration) playerEl.currentTime = Number(scrub.value);
+    });
+    playerEl.addEventListener("timeupdate", () => {
+      if (!scrubbing) scrub.value = String(playerEl.currentTime || 0);
+    });
+  }
+  if (params.get("auto") === "1") startRun().catch(() => finish("error"));
   loadResults().catch(() => {});
+  ensurePacer();
+}
+
+async function repeatBoth() {
+  runButton.disabled = true;
+  const session = sessionEl.value;
+  const bucket = { baseline: [], joint: [] };
+  for (const policy of ["baseline", "joint"]) {
+    policyEl.value = policy;
+    syncControls();
+    for (let index = 0; index < 3; index += 1) {
+      setStatus(`${session} · ${policy} · run ${index + 1} of 3`);
+      await startRun();
+      const last = liveLog[liveLog.length - 1];
+      if (last && last.done && last.perMb != null) bucket[policy].push(last.perMb);
+    }
+  }
+  const text = ["baseline", "joint"].map((policy) => {
+    const values = bucket[policy];
+    if (!values.length) return "";
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+    return `${policy} ${mean.toFixed(2)} ± ${sd.toFixed(2)} VMAF/MB (n=${values.length})`;
+  }).filter(Boolean).join(" · ");
+  const gain = document.querySelector("#gain");
+  if (gain && text) gain.textContent = `${gain.textContent} Repeated on this trace: ${text}.`;
 }
 
 window.__runStatus = "idle";

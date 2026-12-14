@@ -241,7 +241,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"missing media", "text/plain")
                 return
             payload = file_path.read_bytes()
-            paced = file_path.suffix == ".m4s"
+            # The browser pace worker already applies the trace. Skip a second delay.
+            bypass = self.headers.get("X-Pace-Bypass") == "1"
+            paced = file_path.suffix == ".m4s" and not bypass
             self.send_response(200)
             self.send_header("Content-Type", content_type(file_path))
             self.send_header("Content-Length", str(len(payload)))
