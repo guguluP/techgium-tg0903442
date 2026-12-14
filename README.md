@@ -22,7 +22,22 @@ Same 24-second title, same scripted throughput profile (10 Mbps for 0.9 s, then 
 | Skip to hard scene | Default ABR | 4.47 MB | 88.59 | 0.9851 | 19.82 | 3.06 s | 72 ms |
 | Skip to hard scene | Joint policy | 3.39 MB | 81.21 | 0.9781 | **23.96 (+20.9%)** | **0.96 s** | 73 ms |
 
-Bytes fall about 27% (linear) and 24% (skip) and stalls improve in both sessions. Absolute VMAF fell 1.33 points (linear) and 7.38 points (skip, where two complex segments dropped to the 0.9 Mbps rung after the seek): the gain is quality per megabyte, bought with absolute quality, most visibly after a seek. Viewer profiles, preference modes, alternative traces and ablation policies are implemented in the demo but are not yet scored; the table above is auto/balanced/scripted-profile only.
+Bytes fall about 27% (linear) and 24% (skip) and stalls improve in both sessions. Absolute VMAF fell 1.33 points (linear) and 7.38 points (skip, where two complex segments dropped to the 0.9 Mbps rung after the seek): the gain is quality per megabyte, bought with absolute quality, most visibly after a seek. Viewer profiles, preference modes and alternative traces are implemented in the demo but are not yet scored; the table above is auto/balanced/scripted-profile only.
+
+Ablation runs (same scripted profile, auto/balanced, single fresh run per cell, scored with libvmaf against the rebuilt mezzanine) isolate each module:
+
+| Session | Policy | Downloaded | VMAF | VMAF/MB | Stall |
+|---|---|---:|---:|---:|---:|
+| Linear | Default ABR | 5.57 MB | 86.78 | 15.58 | 1.10 s |
+| Linear | Prefetch only | 5.45 MB | 86.99 | 15.96 | 0.45 s |
+| Linear | Content-aware only | 4.48 MB | 87.43 | 19.51 | 0 s |
+| Linear | **Joint** | **4.15 MB** | 86.41 | **20.82** | **0 s** |
+| Skip | Default ABR | 4.40 MB | 88.92 | 20.19 | 3.27 s |
+| Skip | Prefetch only | 3.90 MB | 85.71 | 21.99 | 2.47 s |
+| Skip | Content-aware only | 3.58 MB | 83.34 | 23.26 | 0.33 s |
+| Skip | **Joint** | **3.33 MB** | 81.54 | **24.50** | 1.01 s |
+
+Content-aware allocation is the main contributor; adaptive prefetch adds a smaller gain (larger in the skip session); the joint policy is best on VMAF/MB in both sessions.
 
 ## Install dependencies
 
@@ -75,4 +90,4 @@ The 24-second 720p title is built from open test clips: Akiyo (Xiph derf, talkin
 
 ## Scope and limits
 
-Build 1 is video on demand for one title. It does not re-encode during playback, and it is not a recommender or ad-insertion system — it personalises delivery of a title the viewer already chose. Current limits: one short title, a heuristic watch prior rather than a learned model, and a fixed ladder. Next steps are an ablation-scored evaluation across more titles and recorded mobile traces, a learned watch-probability model with a title retention-curve prior, per-title encoding ladders with resolution switching, and edge-cache simulation.
+Build 1 is video on demand for one title. It does not re-encode during playback, and it is not a recommender or ad-insertion system — it personalises delivery of a title the viewer already chose. Current limits: one short title, a heuristic watch prior rather than a learned model, and a fixed ladder. Next steps are repeated-run evaluation across more titles and recorded mobile traces, a learned watch-probability model with a title retention-curve prior, per-title encoding ladders with resolution switching, and edge-cache simulation.
