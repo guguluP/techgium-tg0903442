@@ -9,7 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -18,27 +18,50 @@ RUNS = ROOT / "runs"
 HOST = "127.0.0.1"
 PORT = 8765
 
-RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 CHUNK_NAME = re.compile(r"chunk-(.+)-(\d+)\.m4s$")
 INIT_NAME = re.compile(r"init-(.+)\.m4s$")
 
 TRACE = json.loads((WEB / "trace.json").read_text())
+# Named network profiles. "recorded" is the trace behind the scored table;
+# the others let the same title and policy be replayed under stable,
+# constrained, degrading and fluctuating conditions, as the challenge asks.
+TRACES = {
+    "recorded": TRACE["segments"],
+    "stable": [{"until": 180, "kbps": 5000}],
+    "constrained": [{"until": 180, "kbps": 1500}],
+    "degrading": [
+        {"until": 6, "kbps": 6000},
+        {"until": 12, "kbps": 3000},
+        {"until": 180, "kbps": 1200},
+    ],
+    "fluctuating": [
+        {"until": 4, "kbps": 4000},
+        {"until": 8, "kbps": 1000},
+        {"until": 12, "kbps": 4000},
+        {"until": 16, "kbps": 1000},
+        {"until": 180, "kbps": 3000},
+    ],
+}
+RUN_TRACES: dict[str, str] = {}
 SHAPERS: dict[str, "Shaper"] = {}
 SHAPERS_LOCK = threading.Lock()
 
 
-def trace_kbps(session_s: float) -> float:
-    for row in TRACE["segments"]:
+def trace_kbps(session_s: float, trace_name: str = "recorded") -> float:
+    segments = TRACES.get(trace_name, TRACES["recorded"])
+    for row in segments:
         if session_s < row["until"]:
             return float(row["kbps"])
-    return float(TRACE["segments"][-1]["kbps"])
+    return float(segments[-1]["kbps"])
 
 
 class Shaper:
-    def __init__(self) -> None:
+    def __init__(self, trace_name: str = "recorded") -> None:
         self.lock = threading.Lock()
         self.t0: float | None = None
         self.next_free = 0.0
+        self.trace_name = trace_name if trace_name in TRACES else "recorded"
 
     def session_time(self) -> float:
         if self.t0 is None:
@@ -57,9 +80,9 @@ class Shaper:
                 if self.t0 is None:
                     self.t0 = now
                     self.next_free = now
-                kbps = trace_kbps(now - self.t0)
-                bps = max(kbps * 1000.0, 80_000.0)
                 start = max(now, self.next_free)
+                kbps = trace_kbps(start - self.t0, self.trace_name)
+                bps = max(kbps * 1000.0, 80_000.0)
                 self.next_free = start + (size * 8) / bps
             wait = start - time.perf_counter()
             if wait > 0:
@@ -76,7 +99,7 @@ def shaper_for(run_id: str) -> Shaper:
     with SHAPERS_LOCK:
         shaper = SHAPERS.get(run_id)
         if shaper is None:
-            shaper = Shaper()
+            shaper = Shaper(RUN_TRACES.get(run_id, "recorded"))
             SHAPERS[run_id] = shaper
         return shaper
 
@@ -154,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, b"bad json", "text/plain")
             return
         run_id = str(payload.get("runId", ""))
-        if not RUN_ID.match(run_id):
+        if not RUN_ID.fullmatch(run_id):
             self._send(400, b"bad run id", "text/plain")
             return
         RUNS.mkdir(parents=True, exist_ok=True)
@@ -164,6 +187,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+
+        if path == "/favicon.ico":
+            self._send(204, b"", "image/x-icon")
+            return
+
+        if path == "/api/trace":
+            query = parse_qs(parsed.query)
+            run_id = query.get("run", [""])[0]
+            trace_name = query.get("trace", ["recorded"])[0]
+            if not RUN_ID.fullmatch(run_id) or trace_name not in TRACES:
+                self._send(400, b"bad trace request", "text/plain")
+                return
+            with SHAPERS_LOCK:
+                if len(RUN_TRACES) >= 64:
+                    RUN_TRACES.pop(next(iter(RUN_TRACES)), None)
+                RUN_TRACES[run_id] = trace_name
+                SHAPERS.pop(run_id, None)
+            body = json.dumps({"run": run_id, "trace": trace_name}).encode()
+            self._send(200, body, "application/json")
+            return
 
         if path == "/api/health":
             self._send(200, b'{"ok":true}', "application/json")
@@ -193,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
         if media:
             run_id, name = media.group(1), media.group(2)
             file_path = (MEDIA / name).resolve()
-            if not str(file_path).startswith(str(MEDIA.resolve())) or not file_path.is_file():
+            if not file_path.is_relative_to(MEDIA.resolve()) or not file_path.is_file():
                 print(f"404 media {name}", flush=True)
                 self._send(404, b"missing media", "text/plain")
                 return
@@ -237,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         static = (WEB / path.lstrip("/")).resolve()
-        if str(static).startswith(str(WEB.resolve())) and static.is_file():
+        if static.is_relative_to(WEB.resolve()) and static.is_file():
             self._send(200, static.read_bytes(), content_type(static))
             return
 
