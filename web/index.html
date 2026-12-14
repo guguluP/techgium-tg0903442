@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TG0903442 · Hybrid prefetch</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23d6ff4a%27/%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: dark;
@@ -91,6 +92,31 @@
         <select id="policy">
           <option value="baseline">Default ABR</option>
           <option value="joint">Joint policy</option>
+          <option value="content">Content-aware only (ablation)</option>
+          <option value="prefetch">Prefetch only (ablation)</option>
+        </select>
+      </label>
+      <label>Viewer profile
+        <select id="profile">
+          <option value="auto">Auto prior</option>
+          <option value="linear">Linear viewer</option>
+          <option value="skip-heavy">Skip-heavy viewer</option>
+        </select>
+      </label>
+      <label>Preference
+        <select id="mode">
+          <option value="balanced">Balanced</option>
+          <option value="quality">Quality</option>
+          <option value="saver">Data saver</option>
+        </select>
+      </label>
+      <label>Network trace
+        <select id="trace">
+          <option value="recorded">Recorded (burst, then 2 Mbps)</option>
+          <option value="stable">Stable 5 Mbps</option>
+          <option value="constrained">Constrained 1.5 Mbps</option>
+          <option value="degrading">Degrading 6 → 1.2 Mbps</option>
+          <option value="fluctuating">Fluctuating 4 / 1 Mbps</option>
         </select>
       </label>
       <button id="run" type="button">Run</button>
@@ -102,6 +128,7 @@
     </section>
     <section class="metrics">
       <div><span>Downloaded</span><strong id="bytes">—</strong></div>
+      <div><span>Unwatched</span><strong id="wasted">—</strong></div>
       <div><span>Look-ahead</span><strong id="horizon">—</strong></div>
       <div><span>Confidence</span><strong id="confidence">—</strong></div>
       <div><span>Stall</span><strong id="stalls">—</strong></div>

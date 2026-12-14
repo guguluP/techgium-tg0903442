@@ -2,8 +2,26 @@
 // Build 1 does not re-encode. Low confidence falls back to a throughput pick.
 // The byte cap uses the live buffer, so a hard scene can spend bits the easy
 // scenes did not spend, and a short buffer cannot request a rung that will stall.
+//
+// Viewer profiles change the watch prior and starting look-ahead for the same
+// file. Preference modes move the simple-scene cap and complex-scene floor.
+// Ablation kinds isolate each module: "content" keeps content-aware rung
+// choice with a fixed buffer, "prefetch" keeps the adaptive horizon with a
+// throughput rung choice, "joint" runs both. Defaults (auto profile,
+// balanced mode, joint) reproduce the recorded runs.
 
 (function () {
+  const PROFILES = {
+    auto: { horizon: 4, confidence: 0.72 },
+    linear: { horizon: 6, confidence: 0.85 },
+    "skip-heavy": { horizon: 2.5, confidence: 0.55 },
+  };
+  const MODES = {
+    quality: { simpleMaxQuality: 2, complexMinQuality: 3, horizonScale: 1.25 },
+    balanced: { simpleMaxQuality: null, complexMinQuality: null, horizonScale: 1 },
+    saver: { simpleMaxQuality: 1, complexMinQuality: 2, horizonScale: 0.6 },
+  };
+
   const state = {
     content: null,
     pWatch: [],
@@ -15,13 +33,31 @@
     playhead: 0,
     downloaded: [],
     decisions: [],
+    profile: "auto",
+    mode: "balanced",
+    kind: "joint",
   };
 
-  function reset(content) {
+  function priorFor(seg) {
+    if (state.profile === "linear") return 0.92;
+    if (state.profile === "skip-heavy") {
+      if (seg.scene === "Talk") return 0.35;
+      if (seg.scene === "Detail") return 0.9;
+      return 0.75;
+    }
+    return seg.pWatch;
+  }
+
+  function reset(content, options) {
+    const opts = options || {};
+    state.profile = PROFILES[opts.profile] ? opts.profile : "auto";
+    state.mode = MODES[opts.mode] ? opts.mode : "balanced";
+    state.kind = ["joint", "content", "prefetch"].includes(opts.kind) ? opts.kind : "joint";
     state.content = content;
-    state.pWatch = content.segments.map((seg) => seg.pWatch);
-    state.horizon = 4;
-    state.confidence = 0.72;
+    state.pWatch = content.segments.map((seg) => priorFor(seg));
+    const profile = PROFILES[state.profile];
+    state.horizon = profile.horizon * MODES[state.mode].horizonScale;
+    state.confidence = profile.confidence;
     state.bufferSec = 0;
     state.throughputKbps = 0;
     state.seeked = false;
@@ -68,7 +104,7 @@
     segs.forEach((seg, index) => {
       if (seg.end <= time - 0.05) state.pWatch[index] = 0;
       else if (seg.start <= time && time < seg.end) state.pWatch[index] = 1;
-      else if (seg.start < time + state.horizon) state.pWatch[index] = Math.max(state.pWatch[index], 0.86);
+      else if (seg.start < time + state.horizon && state.pWatch[index] >= 0.45) state.pWatch[index] = Math.max(state.pWatch[index], 0.86);
     });
     if (!state.seeked && time > 3) {
       state.confidence = Math.min(0.95, state.confidence + 0.01);
@@ -122,6 +158,9 @@
       simpleMaxQuality: 0,
       complexMinQuality: reps.length - 1,
     };
+    const mode = MODES[state.mode];
+    const simpleMax = mode.simpleMaxQuality == null ? guide.simpleMaxQuality : mode.simpleMaxQuality;
+    const complexMin = mode.complexMinQuality == null ? guide.complexMinQuality : mode.complexMinQuality;
     const segDur = state.content.segmentDuration || 2;
     let capKbps;
     if (!(measured > 0)) capKbps = reps[0].bandwidth / 1000;
@@ -129,23 +168,42 @@
 
     let pos = posUnder(reps, measured > 0 ? measured * 0.9 : reps[0].bandwidth / 1000);
     let rule = "throughput";
+    const pWatch = seg ? state.pWatch[seg.index] : null;
 
-    if (state.confidence < 0.25) {
+    if (state.kind === "prefetch") {
+      // Ablation: adaptive horizon only, rung choice stays throughput-based.
+      rule = "prefetch-only-throughput";
+    } else if (state.kind === "joint" && state.confidence < 0.25) {
       rule = "fallback-abr";
       if (Number.isInteger(args.baseQuality)) {
         const found = reps.findIndex((rep) => rep.quality === args.baseQuality);
         if (found >= 0) pos = found;
       }
+      if (pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
+        pos = Math.min(pos, 1, reps.length - 1);
+      }
+    } else if (state.kind === "joint" && pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
+      // Module 1 in the decision: a segment the viewer will probably skip
+      // never earns an expensive rung, however good the throughput looks.
+      pos = Math.min(pos, 1, reps.length - 1);
+      rule = "low-watch-probability";
     } else if (seg && seg.class === "simple") {
-      const cheap = Math.min(guide.simpleMaxQuality, reps.length - 1);
+      const cheap = Math.min(simpleMax, reps.length - 1);
       pos = reps[cheap].bandwidth / 1000 <= capKbps ? cheap : posUnder(reps, capKbps);
       rule = "simple-rung";
     } else if (seg && seg.class === "complex") {
-      const floor = Math.min(guide.complexMinQuality, reps.length - 1);
-      pos = reps[floor].bandwidth / 1000 <= capKbps ? floor : posUnder(reps, capKbps);
+      const floor = Math.min(complexMin, reps.length - 1);
+      // A near-certain viewer of a hard scene may spend a little ahead of
+      // the buffer cap; quality mode also holds a minimum rung floor.
+      const spendAhead = state.kind === "joint" && state.profile !== "auto" && pWatch != null && pWatch >= 0.9 ? 0.75 : 1;
+      pos = reps[floor].bandwidth / 1000 * spendAhead <= capKbps ? floor : posUnder(reps, capKbps);
+      if (state.mode === "quality" && state.bufferSec >= 2 && capKbps >= 1200) {
+        pos = Math.max(pos, Math.min(2, reps.length - 1));
+      }
       rule = "complex-rung";
     } else {
-      rule = "medium-throughput";
+      if (state.mode === "saver") pos = Math.min(pos, 2, reps.length - 1);
+      rule = state.mode === "saver" ? "medium-saver-cap" : "medium-throughput";
     }
 
     pos = Math.max(0, Math.min(reps.length - 1, pos));
@@ -154,12 +212,15 @@
       rule,
       segment: seg ? seg.index : null,
       class: seg ? seg.class : null,
-      pWatch: seg ? Number(state.pWatch[seg.index].toFixed(2)) : null,
+      pWatch: pWatch == null ? null : Number(pWatch.toFixed(2)),
       horizon: Number(state.horizon.toFixed(2)),
       confidence: Number(state.confidence.toFixed(2)),
       throughputKbps: Math.round(measured || 0),
       capKbps: Math.round(capKbps),
       bandwidth: chosen.bandwidth,
+      profile: state.profile,
+      mode: state.mode,
+      kind: state.kind,
     };
     state.decisions.push(reason);
     if (state.decisions.length > 40) state.decisions.shift();
@@ -184,6 +245,9 @@
         throughputKbps: Math.round(state.throughputKbps || 0),
         bufferSec: Number(state.bufferSec.toFixed(2)),
         decisions: state.decisions.slice(-8),
+        profile: state.profile,
+        mode: state.mode,
+        kind: state.kind,
       };
     },
   };

@@ -3,10 +3,14 @@ const params = new URLSearchParams(location.search);
 const playerEl = document.querySelector("#player");
 const sessionEl = document.querySelector("#session");
 const policyEl = document.querySelector("#policy");
+const profileEl = document.querySelector("#profile");
+const modeEl = document.querySelector("#mode");
+const traceEl = document.querySelector("#trace");
 const runButton = document.querySelector("#run");
 const statusEl = document.querySelector("#status");
 const gridEl = document.querySelector("#grid");
 const bytesEl = document.querySelector("#bytes");
+const wastedEl = document.querySelector("#wasted");
 const horizonEl = document.querySelector("#horizon");
 const confidenceEl = document.querySelector("#confidence");
 const stallEl = document.querySelector("#stalls");
@@ -59,10 +63,17 @@ function renderGrid(fetched) {
     if (got) card.classList.add("fetched");
     const rep = got && content.representations.find((item) => item.id === got.rep);
     const kbps = rep ? `${Math.round(rep.bandwidth / 1000)} kbps` : "—";
+    const snap = policyActive() && window.JointPolicy ? JointPolicy.snapshot() : null;
+    const pWatch = snap && snap.pWatch[seg.index] != null ? snap.pWatch[seg.index] : seg.pWatch;
+    const now = playerEl.currentTime || 0;
+    const played = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, now]];
+    const past = seg.end <= now + 0.05;
+    const wasPlayed = played.some(([start, end]) => end > seg.start + 0.08 && start < seg.end - 0.08);
+    const watchLabel = past ? (wasPlayed ? "watched" : "skipped") : `P(watch) ${pWatch.toFixed(2)}`;
     card.innerHTML = `
       <header><span>${seg.index + 1}</span><span>${seg.scene}</span></header>
       <strong>${got ? kbps : "not fetched"}</strong>
-      <footer>${seg.class}${got ? ` · ${formatBytes(got.bytes)}` : ""}</footer>`;
+      <footer>${seg.class} · ${watchLabel}${got ? ` · ${formatBytes(got.bytes)}` : ""}</footer>`;
     gridEl.appendChild(card);
   });
 }
@@ -94,8 +105,15 @@ function endStall() {
 
 let appliedHorizon = 0;
 
+function adaptiveHorizon() {
+  return policyEl.value === "joint" || policyEl.value === "prefetch";
+}
+function policyActive() {
+  return policyEl.value !== "baseline";
+}
+
 function applyHorizon() {
-  if (!player || policyEl.value !== "joint") return;
+  if (!player || !adaptiveHorizon()) return;
   const horizon = Math.max(2, JointPolicy.horizon());
   if (Math.abs(horizon - appliedHorizon) < 0.4) return;
   appliedHorizon = horizon;
@@ -111,17 +129,23 @@ function applyHorizon() {
 }
 
 function paintPolicy() {
-  if (policyEl.value !== "joint") {
+  if (!policyActive()) {
     horizonEl.textContent = "12 s";
     confidenceEl.textContent = "—";
     ruleEl.textContent = "default ABR";
     return;
   }
   const snap = JointPolicy.snapshot();
-  horizonEl.textContent = `${snap.horizon.toFixed(1)} s`;
-  confidenceEl.textContent = snap.confidence.toFixed(2);
+  horizonEl.textContent = policyEl.value === "content" ? "12 s" : `${snap.horizon.toFixed(1)} s`;
+  confidenceEl.textContent = policyEl.value === "content" ? "—" : snap.confidence.toFixed(2);
   const last = snap.decisions[snap.decisions.length - 1];
-  ruleEl.textContent = last ? `${last.rule} · seg ${last.segment + 1} · ${Math.round(last.bandwidth / 1000)} kbps` : "waiting";
+  if (policyEl.value === "prefetch") {
+    ruleEl.textContent = "default ABR + adaptive horizon";
+    return;
+  }
+  ruleEl.textContent = last
+    ? `${last.rule} · seg ${last.segment + 1} · P(watch) ${last.pWatch} · ${Math.round(last.bandwidth / 1000)} kbps · ${last.profile}/${last.mode}`
+    : "waiting";
 }
 
 function showFetch(rows) {
@@ -129,6 +153,17 @@ function showFetch(rows) {
     .filter((row) => row.kind === "media" || row.kind === "init")
     .reduce((sum, row) => sum + (row.bytes || 0), 0);
   bytesEl.textContent = formatBytes(mediaBytes);
+  const now = playerEl.currentTime || 0;
+  const wasted = rows
+    .filter((row) => row.kind === "media" && row.number != null)
+    .filter((row) => {
+      const seg = content.segments[row.number - 1];
+      if (!seg || seg.end > now + 0.05) return false;
+      const played = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, now]];
+      return !played.some(([start, end]) => end > seg.start + 0.08 && start < seg.end - 0.08);
+    })
+    .reduce((sum, row) => sum + (row.bytes || 0), 0);
+  wastedEl.textContent = formatBytes(wasted);
   stallEl.textContent = `${(stallMs / 1000).toFixed(2)} s`;
   ttffEl.textContent = ttff == null ? "—" : `${Math.round(ttff)} ms`;
   renderGrid(rows);
@@ -225,17 +260,21 @@ function finish(status) {
   finished = true;
   closeRange();
   endStall();
+  pollBytes().catch(() => {});
   window.clearInterval(pollTimer);
   const body = {
     runId,
     session: sessionEl.value,
     policy: policyEl.value,
+    profile: profileEl.value,
+    mode: modeEl.value,
+    trace: traceEl.value,
     status,
     ttffMs: ttff == null ? null : Math.round(ttff),
     stallMs: Math.round(stallMs),
     playedRanges,
     fragments,
-    policySnapshot: policyEl.value === "joint" ? JointPolicy.snapshot() : null,
+    policySnapshot: policyActive() ? JointPolicy.snapshot() : null,
   };
   fetch("/api/runs", {
     method: "POST",
@@ -245,6 +284,7 @@ function finish(status) {
     window.__runStatus = status === "ended" ? "done" : "error";
     setStatus(status === "ended" ? "Run recorded" : `Stopped: ${status}`);
     runButton.disabled = false;
+    [sessionEl, policyEl, profileEl, modeEl, traceEl].forEach((el) => { el.disabled = false; });
   });
 }
 
@@ -270,7 +310,7 @@ function bindPlayback() {
     const from = lastTime;
     const to = playerEl.currentTime;
     closeRange();
-    if (policyEl.value === "joint" && Math.abs(to - from) > 0.4) {
+    if (policyActive() && Math.abs(to - from) > 0.4) {
       JointPolicy.onSeek(from, to);
       applyHorizon();
     }
@@ -278,7 +318,7 @@ function bindPlayback() {
   playerEl.addEventListener("timeupdate", () => {
     if (!playerEl.seeking) lastTime = playerEl.currentTime;
     if (!playerEl.paused && !playerEl.seeking && rangeStart == null) rangeStart = playerEl.currentTime;
-    if (policyEl.value === "joint") {
+    if (policyActive()) {
       JointPolicy.onPlayhead(playerEl.currentTime || 0, snapshotBuffer());
       applyHorizon();
     }
@@ -289,7 +329,8 @@ function bindPlayback() {
 }
 
 function settingsFor(policy) {
-  const bufferTarget = policy === "joint" ? 4 : 12;
+  const bufferTarget =
+    policy === "joint" || policy === "prefetch" ? Math.max(2, JointPolicy.horizon()) : 12;
   return {
     debug: { logLevel: 0 },
     streaming: {
@@ -300,13 +341,13 @@ function settingsFor(policy) {
         fastSwitchEnabled: false,
       },
       abr: {
-        useDefaultABRRules: policy !== "joint",
-        ABRStrategy: policy === "joint" ? "abrThroughput" : "abrDynamic",
+        useDefaultABRRules: policy === "baseline" || policy === "prefetch",
+        ABRStrategy: policy === "baseline" || policy === "prefetch" ? "abrDynamic" : "abrThroughput",
         bandwidthSafetyFactor: 0.9,
         initialBitrate: { video: 400 },
         additionalAbrRules: {
           insufficientBufferRule: true,
-          switchHistoryRule: policy !== "joint",
+          switchHistoryRule: policy === "baseline" || policy === "prefetch",
           droppedFramesRule: false,
           abandonRequestsRule: true,
         },
@@ -318,6 +359,7 @@ function settingsFor(policy) {
 async function startRun() {
   if (!content) return;
   runButton.disabled = true;
+  [sessionEl, policyEl, profileEl, modeEl, traceEl].forEach((el) => { el.disabled = true; });
   finished = false;
   sawSeek = false;
   lastTime = 0;
@@ -335,10 +377,12 @@ async function startRun() {
     player = null;
   }
   playerEl.removeAttribute("src");
+  if (policyActive()) {
+    JointPolicy.reset(content, { profile: profileEl.value, mode: modeEl.value, kind: policyEl.value });
+  }
   player = dashjs.MediaPlayer().create();
   player.updateSettings(settingsFor(policyEl.value));
-  if (policyEl.value === "joint") {
-    JointPolicy.reset(content);
+  if (policyEl.value === "joint" || policyEl.value === "content") {
     const ruleFactory = dashjs.FactoryMaker.getClassFactory(JointAllocationRule);
     player.addABRCustomRule("qualitySwitchRules", "JointAllocationRule", ruleFactory);
   }
@@ -354,7 +398,7 @@ async function startRun() {
       bytes: request.bytesLoaded || request.bytesTotal || null,
     });
     const match = String(request.url || "").match(/chunk-(.+)-(\d+)\.m4s/);
-    if (policyEl.value === "joint" && match) {
+    if (policyActive() && match) {
       const rep = content.representations.find((item) => item.id === match[1]);
       JointPolicy.noteDownload(Number(match[2]) - 1, match[1], rep ? rep.bandwidth : 0);
     }
@@ -368,8 +412,20 @@ async function startRun() {
     console.error(event);
     finish("error");
   });
+  if (shapedOrigin) {
+    try {
+      const response = await fetch(
+        `/api/trace?run=${encodeURIComponent(runId)}&trace=${encodeURIComponent(traceEl.value)}`
+      );
+      if (!response.ok) setStatus(`Trace ${traceEl.value} rejected by origin; using recorded trace`);
+    } catch {
+      setStatus("Trace registration failed; using recorded trace");
+    }
+  } else if (traceEl.value !== "recorded") {
+    setStatus("Trace selection applies to the local origin only");
+  }
   startedAt = performance.now();
-  setStatus(`${sessionEl.value} · ${policyEl.value}`);
+  setStatus(`${sessionEl.value} · ${policyEl.value} · ${profileEl.value} · ${modeEl.value} · ${traceEl.value}`);
   const manifest = shapedOrigin ? `/s/${runId}/media/stream.mpd` : "/media/stream.mpd";
   player.initialize(playerEl, manifest, true);
   playerEl.muted = true;
@@ -414,8 +470,16 @@ async function boot() {
   content = await response.json();
   renderGrid([]);
   document.querySelector("#sources").textContent = content.sources.join(" · ");
-  if (params.get("session")) sessionEl.value = params.get("session");
-  if (params.get("policy")) policyEl.value = params.get("policy");
+  for (const [key, el] of [
+    ["session", sessionEl],
+    ["policy", policyEl],
+    ["profile", profileEl],
+    ["mode", modeEl],
+    ["trace", traceEl],
+  ]) {
+    const value = params.get(key);
+    if (value && [...el.options].some((option) => option.value === value)) el.value = value;
+  }
   runButton.addEventListener("click", () => startRun().catch((err) => finish(String(err))));
   if (params.get("auto") === "1") startRun().catch((err) => finish(String(err)));
   loadResults().catch(() => {});
