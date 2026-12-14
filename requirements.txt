@@ -1,0 +1,13 @@
+# No third-party Python packages are required.
+# server/origin.py, scripts/prepare.py and scripts/score.py use only the
+# Python 3.9+ standard library.
+#
+# System dependencies (not pip-installable):
+#   Demo:            Python 3.9+ and any modern browser. Nothing else.
+#   A/B recording:   Node.js 18+ (npm ci installs dashjs + puppeteer-core
+#                    from package.json) and Chrome or Chromium
+#                    (set CHROME_PATH if it is not in a standard location).
+#   Prepare/score:   ffmpeg built with libx264 and libvmaf, plus internet
+#                    access for the open source clips in prepare.py.
+#
+# Run `python3 scripts/check_deps.py` to verify everything on your machine.

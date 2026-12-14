@@ -10,3 +10,5 @@ public/dash.all.min.js.LICENSE.txt
 public/content.json
 public/trace.json
 public/runs/
+__pycache__/
+score-work/

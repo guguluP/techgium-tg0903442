@@ -7,10 +7,14 @@
     "prepare": "python3 scripts/prepare.py",
     "start": "python3 server/origin.py",
     "ab": "node scripts/run_ab.js",
-    "score": "python3 scripts/score.py"
+    "score": "python3 scripts/score.py",
+    "check": "python3 scripts/check_deps.py"
   },
   "dependencies": {
     "dashjs": "4.7.4",
     "puppeteer-core": "23.11.1"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -1,30 +1,78 @@
 # TG0903442 — Hybrid predictive prefetch and content-aware bit allocation
 
-Local dash.js demo and score for one on-demand title. The joint policy has two modules:
+**Personalized Streaming Without the Bandwidth Cost** · TECHgium 10th edition (L&T Technology Services), Digital Platforms
 
-- Module 1 keeps a watch probability for each segment. It starts from a title prior, then updates from play and seek. A seek that leaves bytes unwatched shortens the look-ahead.
-- Module 2 picks an already-encoded rung. Simple scenes stay on the cheapest rung that holds their VMAF. Complex scenes take a higher rung when the buffer can pay for it. Nothing is re-encoded.
+Team: Piyush Patnaik, Vegulla Kaushik, Prabhat Patro · Faculty mentor: Sushanta Meher (CSE), Centurion University of Technology and Management, Bhubaneswar
 
-The baseline is dash.js with its default ABR and a 12 second buffer. Both play the same title through the same recorded throughput trace.
+Default adaptive streaming only watches bandwidth. It prefetches segments the viewer may skip, and it treats a static talking head and a fast detailed scene identically. This project also watches the viewer and the scene:
 
-Score: mean VMAF on frames that were actually played, divided by every media byte downloaded, including prefetch nobody watched. SSIM, stall time, and time to first frame are reported beside it.
+- **Module 1 — watch probability.** Each segment carries P(watch), starting from a hand-set title prior (or a manually selected linear / skip-heavy viewer-profile preset — not yet learned from individual viewing history) and updating from play and seek. A seek that leaves prefetched bytes unwatched shortens the look-ahead horizon and lowers confidence. A segment the viewer will probably skip never earns an expensive rung.
+- **Module 2 — content-aware bit allocation.** Scene complexity is estimated offline per segment from constant-quality encode size. Simple scenes are capped at 0.9 Mbps in balanced mode (probe VMAF 85.8, vs 93.8 at the top rung); complex scenes target the top rung subject to a buffer-derived cap that can override, so bits are reallocated toward hard scenes rather than spent uniformly. Nothing is re-encoded during playback — the policy only selects among already-encoded DASH rungs, so it fits a normal origin + CDN.
 
-## Run
+Preference modes (Quality / Balanced / Data saver) move the simple-scene cap, complex-scene floor and look-ahead, personalising delivery to the viewer's data plan. Ablation policies (content-aware only, prefetch only) isolate each module's contribution.
+
+## Results
+
+Same 24-second title, same scripted throughput profile (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode. Baseline is dash.js default ABR rules (abrDynamic, 12-second buffer, 0.9 safety factor, 400 kbps initial); the joint policy uses a custom rule with an adaptive horizon, so this is a system-level comparison from a single recorded run per cell on one title and one profile — exploratory, not statistically established. Primary metric: mean VMAF on frames actually played, divided by origin-logged media and init megabytes (manifest/HTTP overhead excluded), including prefetch nobody watched. TTFF is a local-origin figure, not a network startup estimate.
+
+| Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Linear | Default ABR | 5.66 MB | 86.98 | 0.9847 | 15.35 | 0.57 s | 75 ms |
+| Linear | Joint policy | 4.15 MB | 85.65 | 0.9834 | **20.64 (+34.4%)** | **0.00 s** | 75 ms |
+| Skip to hard scene | Default ABR | 4.47 MB | 88.59 | 0.9851 | 19.82 | 3.06 s | 72 ms |
+| Skip to hard scene | Joint policy | 3.39 MB | 81.21 | 0.9781 | **23.96 (+20.9%)** | **0.96 s** | 73 ms |
+
+Bytes fall about 27% (linear) and 24% (skip) and stalls improve in both sessions. Absolute VMAF fell 1.33 points (linear) and 7.38 points (skip, where two complex segments dropped to the 0.9 Mbps rung after the seek): the gain is quality per megabyte, bought with absolute quality, most visibly after a seek. Viewer profiles, preference modes, alternative traces and ablation policies are implemented in the demo but are not yet scored; the table above is auto/balanced/scripted-profile only.
+
+## Install dependencies
+
+The demo needs only Python 3.9+ and a browser — no pip packages (`requirements.txt` documents this). For A/B recording and scoring, install everything and verify:
 
 ```bash
+npm ci                            # dashjs + puppeteer-core (Node.js 18+)
+python3 scripts/check_deps.py     # checks Python, Node, npm packages,
+                                  # Chrome/Chromium and ffmpeg libx264/libvmaf
+```
+
+Chrome/Chromium is a system install (set `CHROME_PATH` if it is not in a standard location); ffmpeg with libx264 and libvmaf is only needed to rebuild the ladder or re-score, not for the demo.
+
+## Run the demo
+
+Only Python 3 and a browser are needed; the encoded ladder and recorded results are in the repo.
+
+```bash
+git clone https://github.com/guguluP/techgium-tg0903442.git
 cd techgium-tg0903442
-python3 scripts/prepare.py
-node scripts/run_ab.js
-python3 scripts/score.py
 python3 server/origin.py
 ```
 
-Open http://127.0.0.1:8765/ after the score step to watch a session and read the table. `run_ab.js` drives four runs: linear and skip-to-the-hard-scene, each with default ABR and the joint policy.
+Open http://127.0.0.1:8765/ and choose session, policy, viewer profile, preference mode and network trace, then Run. The segment grid shows scene class, P(watch), fetched rung and bytes; the metrics row shows downloaded and unwatched bytes, look-ahead, confidence, stall and time to first frame. The local origin paces every media byte with the selected trace (recorded, stable, constrained, degrading or fluctuating).
 
-The hosted page plays the same ladder from a CDN and shows the recorded score table. The VMAF-per-megabyte numbers come from the local origin, which paces every media byte with the recorded throughput trace.
+Trace selection applies to the local origin only; a static hosted copy plays the same ladder unpaced and shows the recorded score table.
 
-## Picture
+## Reproduce the A/B runs and score
 
-The 24 second title is built from open test clips: Akiyo (Xiph derf), Jellyfish (jell.yfish.us), and Sintel (Blender Foundation, CC-BY). Scene class comes from a constant-quality encode of each two-second segment.
+```bash
+npm ci
+node scripts/run_ab.js            # four runs: linear/skip x baseline/joint
+ABLATION=1 node scripts/run_ab.js # also records content-only and prefetch-only
+python3 scripts/score.py
+```
 
-Build 1 is video on demand. It does not re-encode during playback, and it is not a recommender.
+`run_ab.js` drives headless Chrome/Chromium (set `CHROME_PATH` if it is not in a standard location) and records player and byte logs under `runs/`. `PROFILE`, `MODE` and `TRACE` environment variables replay the runs for a viewer profile, preference mode or network trace under suffixed run IDs, so variant runs never overwrite the canonical logs. `score.py` scores only the canonical four runs by default; pass explicit run IDs to score ablation or variant runs into `runs/variant-summary.json`. (On Windows PowerShell, set environment variables with `$env:ABLATION="1"` style syntax.)
+
+Scoring needs the reference mezzanine and an ffmpeg built with libvmaf. The mezzanine is gitignored; rebuild it and the ladder from the open source clips with:
+
+```bash
+python3 scripts/prepare.py
+```
+
+That re-downloads the source clips and re-encodes, so do not run it over a demo copy you are about to present — the committed ladder and `runs/summary.json` are the evaluated artefacts.
+
+## Picture and metadata
+
+The 24-second 720p title is built from open test clips: Akiyo (Xiph derf, talking head), Jellyfish (jell.yfish.us, detailed scene) and Sintel (Blender Foundation, CC-BY, high motion). It is twelve 2-second segments with a four-rung ladder (0.4 / 0.9 / 1.6 / 2.4 Mbps). Scene class is estimated from constant-quality encode size per segment; a single-segment-per-class VMAF probe sets the rung guide in `web/content.json`.
+
+## Scope and limits
+
+Build 1 is video on demand for one title. It does not re-encode during playback, and it is not a recommender or ad-insertion system — it personalises delivery of a title the viewer already chose. Current limits: one short title, a heuristic watch prior rather than a learned model, and a fixed ladder. Next steps are an ablation-scored evaluation across more titles and recorded mobile traces, a learned watch-probability model with a title retention-curve prior, per-title encoding ladders with resolution switching, and edge-cache simulation.
