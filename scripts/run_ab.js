@@ -1,20 +1,71 @@
 import { spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { accessSync, constants, existsSync, rmSync, statSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
+const python = process.platform === "win32" ? "py" : "python3";
 const port = 8765;
-const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+function isExecutable(candidate) {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    if (process.platform !== "win32") accessSync(candidate, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+if (process.env.CHROME_PATH && !isExecutable(process.env.CHROME_PATH)) {
+  throw new Error(`CHROME_PATH is set but not an executable file: ${process.env.CHROME_PATH}`);
+}
+const chromeCandidates = [
+  process.env.CHROME_PATH,
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/opt/google/chrome/chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+].filter(Boolean);
+const chrome = chromeCandidates.find(isExecutable);
+if (!chrome) {
+  throw new Error("Chrome not found. Install Chrome/Chromium or set CHROME_PATH to its executable.");
+}
 const jobs = [
   ["linear", "baseline", "linear-baseline"],
   ["linear", "joint", "linear-joint"],
   ["skip", "baseline", "skip-baseline"],
   ["skip", "joint", "skip-joint"],
 ];
+// ABLATION=1 also records each module on its own, so the contribution of
+// predictive prefetch and of content-aware allocation can be separated.
+if (process.env.ABLATION === "1") {
+  jobs.push(
+    ["linear", "content", "linear-content"],
+    ["linear", "prefetch", "linear-prefetch"],
+    ["skip", "content", "skip-content"],
+    ["skip", "prefetch", "skip-prefetch"]
+  );
+}
+const extraParams = ["profile", "mode", "trace"]
+  .filter((key) => process.env[key.toUpperCase()])
+  .map((key) => `&${key}=${encodeURIComponent(process.env[key.toUpperCase()])}`)
+  .join("");
+// Variant replays get their own run IDs so they can never overwrite the
+// canonical recorded runs that the scored table rests on.
+const variantSuffix = ["PROFILE", "MODE", "TRACE"]
+  .filter((key) => process.env[key])
+  .map((key) => process.env[key].replace(/[^A-Za-z0-9_-]/g, "-"))
+  .join("-");
+if (variantSuffix) {
+  for (const job of jobs) job[2] = `${job[2]}-${variantSuffix}`;
+}
 
 function startServer() {
-  const child = spawn("python3", ["server/origin.py"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(python, ["server/origin.py"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => process.stdout.write(chunk));
   child.stderr.on("data", (chunk) => process.stderr.write(chunk));
   return child;
@@ -46,7 +97,7 @@ async function runJob(browser, session, policy, run) {
   page.on("response", (response) => {
     if (response.status() >= 400) console.log(`[${run}] ${response.status()} ${response.url()}`);
   });
-  const url = `http://127.0.0.1:${port}/?session=${session}&policy=${policy}&run=${run}&auto=1`;
+  const url = `http://127.0.0.1:${port}/?session=${session}&policy=${policy}&run=${run}&auto=1${extraParams}`;
   await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     () => window.__runStatus === "done" || window.__runStatus === "error",
@@ -75,6 +126,7 @@ try {
         "--mute-audio",
         "--disable-gpu",
         "--disable-dev-shm-usage",
+        "--no-sandbox",
       ],
     });
     try {

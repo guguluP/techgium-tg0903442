@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -256,6 +258,9 @@ def score_run(content: dict, run_id: str) -> dict:
         "id": run_id,
         "session": player.get("session"),
         "policy": player.get("policy"),
+        "profile": player.get("profile", "auto"),
+        "mode": player.get("mode", "balanced"),
+        "trace": player.get("trace", "recorded"),
         "status": player.get("status"),
         "downloadedBytes": downloaded,
         "playedSeconds": round(played_seconds, 3),
@@ -271,11 +276,35 @@ def score_run(content: dict, run_id: str) -> dict:
 
 def main() -> None:
     content = json.loads((WEB / "content.json").read_text())
-    run_ids = []
-    for path in sorted(RUNS.glob("*-player.json")):
-        run_ids.append(path.name[: -len("-player.json")])
-    if not run_ids:
-        raise SystemExit("No recorded runs in runs/.")
+    mezz = ROOT / content["mezzanine"]
+    if not mezz.exists():
+        raise SystemExit(
+            f"Cannot score: reference video {content['mezzanine']} is not in this clone "
+            "(it is gitignored). Run python3 scripts/prepare.py to rebuild it (needs "
+            "internet for the source clips plus ffmpeg with libx264 and libvmaf), "
+            "or use the recorded runs/summary.json table."
+        )
+    if not shutil.which("ffmpeg"):
+        raise SystemExit(
+            "Cannot score: ffmpeg is not installed. Install an ffmpeg built with "
+            "libvmaf, or use the recorded runs/summary.json table."
+        )
+    filters = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True
+    ).stdout
+    if "libvmaf" not in filters:
+        raise SystemExit(
+            "Cannot score: this ffmpeg has no libvmaf filter. Install an ffmpeg built "
+            "with libvmaf, or use the recorded runs/summary.json table."
+        )
+    # Default: only the canonical four runs, so stale, ablation or variant
+    # logs in runs/ can never silently enter the evaluated table. Explicit
+    # run IDs score exactly those runs to a separate summary file.
+    canonical = ["linear-baseline", "linear-joint", "skip-baseline", "skip-joint"]
+    run_ids = sys.argv[1:] or canonical
+    missing = [run_id for run_id in run_ids if not (RUNS / f"{run_id}-player.json").exists()]
+    if missing:
+        raise SystemExit(f"No recorded run log for: {', '.join(missing)}")
     scored = [score_run(content, run_id) for run_id in run_ids]
     comparisons = []
     sessions = sorted({item["session"] for item in scored if item.get("session")})
@@ -303,7 +332,9 @@ def main() -> None:
         "runs": scored,
         "comparisons": comparisons,
     }
-    (RUNS / "summary.json").write_text(json.dumps(summary, indent=2))
+    out_name = "summary.json" if run_ids == canonical else "variant-summary.json"
+    (RUNS / out_name).write_text(json.dumps(summary, indent=2))
+    print(f"wrote runs/{out_name}")
     for item in scored:
         print(
             f"{item['id']}: VMAF {item['meanVmaf']}  SSIM {item['meanSsim']}  "
