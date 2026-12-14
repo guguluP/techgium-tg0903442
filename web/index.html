@@ -66,10 +66,10 @@
     .seg.medium strong { color: var(--medium); }
     .seg.complex strong { color: var(--complex); }
     .seg.fetched { outline: 1px solid color-mix(in srgb, var(--fetch) 70%, transparent); }
-    .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; }
+    .metrics { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
     .metrics div, #rule { background: var(--panel); border-radius: 10px; padding: 8px 12px; min-width: 0; }
     .metrics span { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-    .metrics strong { font-variant-numeric: tabular-nums; font-size: 18px; white-space: nowrap; }
+    .metrics strong { font-variant-numeric: tabular-nums; font-size: 16px; white-space: nowrap; }
     #rule { display: block; margin: 10px 0 0; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
     table { width: 100%; min-width: 720px; border-collapse: collapse; margin: 8px 0 28px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -168,6 +168,9 @@
       <div><span>Confidence</span><strong id="confidence">—</strong></div>
       <div><span>Stall</span><strong id="stalls">—</strong></div>
       <div><span>First frame</span><strong id="ttff">—</strong></div>
+      <div><span>Rebuffer</span><strong id="rebuffer">—</strong></div>
+      <div><span>Switches</span><strong id="switches">—</strong></div>
+      <div><span>Avg delivered</span><strong id="avgbitrate">—</strong></div>
     </section>
     <p id="rule"></p>
     <section class="results" id="results"></section>

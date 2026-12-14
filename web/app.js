@@ -15,6 +15,9 @@ const horizonEl = document.querySelector("#horizon");
 const confidenceEl = document.querySelector("#confidence");
 const stallEl = document.querySelector("#stalls");
 const ttffEl = document.querySelector("#ttff");
+const rebufferEl = document.querySelector("#rebuffer");
+const switchesEl = document.querySelector("#switches");
+const avgBitrateEl = document.querySelector("#avgbitrate");
 const ruleEl = document.querySelector("#rule");
 const resultsEl = document.querySelector("#results");
 
@@ -166,6 +169,24 @@ function showFetch(rows) {
   wastedEl.textContent = formatBytes(wasted);
   stallEl.textContent = `${(stallMs / 1000).toFixed(2)} s`;
   ttffEl.textContent = ttff == null ? "—" : `${Math.round(ttff)} ms`;
+  // QoE KPIs (display only; Akamai-style rebuffer ratio and switch frequency).
+  const played = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, now]];
+  const playedSeconds = played.reduce((sum, [start, end]) => sum + Math.max(0, end - start), 0);
+  rebufferEl.textContent = playedSeconds > 0.5
+    ? `${((stallMs / 1000 / playedSeconds) * 100).toFixed(1)} %`
+    : "—";
+  const repBySegment = new Map();
+  rows.forEach((row) => {
+    if (row.kind === "media" && row.number != null) repBySegment.set(row.number, row.rep);
+  });
+  const repSequence = [...repBySegment.entries()].sort((a, b) => a[0] - b[0]).map(([, rep]) => rep);
+  const switchCount = repSequence.filter((rep, i) => i > 0 && rep !== repSequence[i - 1]).length;
+  switchesEl.textContent = repSequence.length
+    ? `${switchCount}${playedSeconds > 0.5 ? ` · ${(switchCount / (playedSeconds / 60)).toFixed(1)}/min` : ""}`
+    : "—";
+  avgBitrateEl.textContent = repSequence.length
+    ? `${Math.round((mediaBytes * 8) / (repSequence.length * content.segmentDuration) / 1000)} kbps`
+    : "—";
   renderGrid(rows);
   paintPolicy();
 }
