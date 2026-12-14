@@ -31,7 +31,7 @@
       color: var(--ink);
       font: 15px/1.4 "Avenir Next", "Segoe UI", sans-serif;
     }
-    header, main, footer { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
+    header, main, footer#sources { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
     header {
       display: flex;
       justify-content: space-between;
@@ -40,7 +40,7 @@
       padding: 22px 0 10px;
     }
     h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
-    header p, footer { color: var(--muted); margin: 0; }
+    header p, footer#sources { color: var(--muted); margin: 0; }
     .controls {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
@@ -85,13 +85,13 @@
     #chart { width: 100%; height: 120px; background: var(--panel); border-radius: 10px; display: block; }
     #scrub { width: 100%; }
     tr.live { background: #243028; }
-    footer { padding: 8px 0 36px; font-size: 14px; line-height: 1.45; text-align: left; }
+    footer#sources { display: block; padding: 8px 0 36px; font-size: 14px; line-height: 1.45; text-align: left; }
     .metrics strong { font-variant-numeric: tabular-nums; font-size: 16px; white-space: nowrap; }
     #rule { display: block; margin: 10px 0 0; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
     table { width: 100%; min-width: 720px; border-collapse: collapse; margin: 8px 0 28px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
     th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-    footer { padding-bottom: 28px; font-size: 13px; }
+    .scroll-hint { display: none; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 
     /* Tablet: stack the stage, keep segments compact in rows of four. */
     @media (max-width: 1020px) {
@@ -103,7 +103,8 @@
 
     /* Phone: two-column controls, full-width Run, readable segment cards. */
     @media (max-width: 640px) {
-      header, main, footer { width: calc(100% - 24px); }
+      header, main, footer#sources { width: calc(100% - 24px); }
+      .scroll-hint { display: block; }
       header { padding: 16px 0 8px; }
       h1 { font-size: 19px; }
       header p { font-size: 13px; white-space: nowrap; }
@@ -123,7 +124,7 @@
       #rule { font-size: 12px; padding: 8px 10px; }
       table { min-width: 660px; font-size: 13px; }
       th, td { padding: 7px 5px; }
-      footer { font-size: 12px; }
+      footer#sources { font-size: 13px; }
     }
   </style>
 </head>
@@ -181,17 +182,19 @@
       <button id="stop" type="button">Stop</button>
       <button id="reset" type="button">Reset</button>
       <button id="seek-now" type="button">Seek now</button>
+      <button id="clear-history" type="button">Clear watch history</button>
+      <button id="download-log" type="button">Download run log</button>
     </div>
     <section class="stage">
       <div>
         <video id="player" poster="/poster.jpg" playsinline muted></video>
-        <input id="scrub" type="range" min="0" max="24" step="0.1" value="0" aria-label="Playback position">
+        <input id="scrub" type="range" min="0" max="24" step="0.1" value="0" disabled aria-label="Playback position">
       </div>
       <div id="grid"></div>
     </section>
     <p class="hero" id="hero">—</p>
     <p id="gain"></p>
-    <svg id="chart" viewBox="0 0 640 120" role="img" aria-label="Chosen bitrate and buffer over time"></svg>
+    <svg id="chart" viewBox="0 0 640 120" preserveAspectRatio="none" role="img" aria-label="Chosen bitrate and buffer over time"></svg>
     <section class="metrics">
       <div><span>Downloaded</span><strong id="bytes">—</strong></div>
       <div><span title="Bytes fetched for segments this playback did not play.">Unwatched</span><strong id="wasted">—</strong></div>
@@ -204,7 +207,8 @@
       <div><span>Avg delivered</span><strong id="avgbitrate">—</strong></div>
     </section>
     <p id="rule"></p>
-    <section class="results" id="results"></section>
+    <p class="scroll-hint" id="table-hint">Swipe sideways to see every column.</p>
+    <section class="results" id="results" role="region" aria-live="polite" aria-label="Scores"></section>
   </main>
   <footer id="sources"></footer>
   <script src="/dash.all.min.js" defer></script>

@@ -8,23 +8,23 @@ Default adaptive streaming only watches bandwidth. It prefetches segments the vi
 
 - **Module 1 — watch probability.** Each segment carries P(watch). Auto mode starts from the four logged lab sessions (the talking-head opening was watched in half of them; the later scenes were watched in all of them) and then folds in play, seek, and pause from this browser. Linear and skip-heavy profiles are explicit presets. A seek that leaves prefetched bytes unwatched shortens the look-ahead and lowers confidence.
 
-The hosted page paces every named trace in a service worker, so default ABR and the joint policy share that link. The large number is probed VMAF on the played segments divided by every byte downloaded. Lab rows remain the full-frame VMAF pass. `3 runs, both policies` reports the mean and spread on the selected trace.
+The hosted page paces every named trace in a service worker, so default ABR and the joint policy share that link. The large number uses a precomputed VMAF and SSIM for the exact segment and rung that was played, divided by every downloaded byte. It is not a new full-frame encode of that playback. Lab rows are that full-frame pass. The joint rule stays inside the measured throughput, so a slow trace pulls the rung down. `3 runs, both policies` reports the mean and spread of VMAF per MB and of stall time. The skip session waits until 3.2 seconds before jumping, so prefetch that nobody watches is counted.
 - **Module 2 — content-aware bit allocation.** Scene complexity is estimated offline per segment from constant-quality encode size. Simple scenes are capped at 0.9 Mbps in balanced mode (probe VMAF 85.8, vs 93.8 at the top rung); complex scenes target the top rung subject to a buffer-derived cap that can override, so bits are reallocated toward hard scenes rather than spent uniformly. Nothing is re-encoded during playback — the policy only selects among already-encoded DASH rungs, so it fits a normal origin + CDN.
 
 Preference modes (Quality / Balanced / Data saver) move the simple-scene cap, complex-scene floor and look-ahead, personalising delivery to the viewer's data plan. Ablation policies (content-aware only, prefetch only) isolate each module's contribution.
 
 ## Results
 
-Same 24-second title, same scripted throughput profile (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode. Baseline is dash.js default ABR rules (abrDynamic, 12-second buffer, 0.9 safety factor, 400 kbps initial); the joint policy uses a custom rule with an adaptive horizon, so this is a system-level comparison from a single recorded run per cell on one title and one profile — exploratory, not statistically established. Primary metric: mean VMAF on frames actually played, divided by origin-logged media and init megabytes (manifest/HTTP overhead excluded), including prefetch nobody watched. TTFF is a local-origin figure, not a network startup estimate.
+Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode, re-scored after the throughput cap. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched. One run per cell.
 
 | Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Linear | Default ABR | 5.66 MB | 86.98 | 0.9847 | 15.35 | 0.57 s | 75 ms |
-| Linear | Joint policy | 4.15 MB | 85.65 | 0.9834 | **20.64 (+34.4%)** | **0.00 s** | 75 ms |
-| Skip to hard scene | Default ABR | 4.47 MB | 88.59 | 0.9851 | 19.82 | 3.06 s | 72 ms |
-| Skip to hard scene | Joint policy | 3.39 MB | 81.21 | 0.9781 | **23.96 (+20.9%)** | **0.96 s** | 73 ms |
+| Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 1.92 s | 116 ms |
+| Linear | Joint policy | 4.63 MB | 85.92 | 0.9840 | **18.54 (+42.7%)** | **0.27 s** | 118 ms |
+| Skip to hard scene | Default ABR | 4.95 MB | 79.07 | 0.9766 | 15.98 | 5.31 s | 92 ms |
+| Skip to hard scene | Joint policy | 4.46 MB | 82.99 | 0.9801 | **18.60 (+16.4%)** | 5.63 s | 86 ms |
 
-Bytes fall about 27% (linear) and 24% (skip) and stalls improve in both sessions. Absolute VMAF fell 1.33 points (linear) and 7.38 points (skip, where two complex segments dropped to the 0.9 Mbps rung after the seek): the gain is quality per megabyte, bought with absolute quality, most visibly after a seek. Viewer profiles, preference modes and alternative traces are implemented in the demo but are not yet scored; the table above is auto/balanced/scripted-profile only.
+On the linear session the joint policy uses about 34% fewer bytes and stalls less. On the skip session it still leads on VMAF per MB, and its stall is 0.32 s higher because the scripted seek now waits until 3.2 s so the opening prefetch is real. The ablation table below is the previous pass and was not re-run with this cap.
 
 Ablation runs (same scripted profile, auto/balanced, single fresh run per cell, scored with libvmaf against the rebuilt mezzanine) isolate each module:
 

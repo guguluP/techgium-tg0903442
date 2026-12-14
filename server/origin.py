@@ -267,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                 kind, rep = "init", init.group(1)
             elif name.endswith(".mpd"):
                 kind = "mpd"
-            if paced or kind == "mpd":
+            if kind in ("media", "init", "mpd"):
                 append_byte_log(
                     run_id,
                     {

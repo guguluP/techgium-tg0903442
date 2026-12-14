@@ -173,15 +173,31 @@ def metric_on_yuv(dist: Path, ref: Path, width: int, height: int, fps: int, fram
     return float(vmaf), sum(values) / len(values)
 
 
-def downloads_for(run_id: str) -> list[dict]:
+def downloads_for(run_id: str, player: dict | None = None) -> list[dict]:
     path = RUNS / f"{run_id}-bytes.jsonl"
-    if not path.exists():
-        return []
     rows = []
-    for line in path.read_text().splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return [row for row in rows if row.get("kind") in ("media", "init")]
+    if path.exists():
+        for line in path.read_text().splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+    rows = [row for row in rows if row.get("kind") in ("media", "init")]
+    if any(row.get("kind") == "media" for row in rows):
+        return rows
+    recovered = []
+    for fragment in (player or {}).get("fragments") or []:
+        url = fragment.get("url") or ""
+        chunk = re.search(r"chunk-(.+)-(\d+)\.m4s", url)
+        init = re.search(r"init-(.+)\.m4s", url)
+        if chunk:
+            recovered.append({
+                "kind": "media",
+                "rep": chunk.group(1),
+                "number": int(chunk.group(2)),
+                "bytes": fragment.get("bytes") or 0,
+            })
+        elif init:
+            recovered.append({"kind": "init", "rep": init.group(1), "bytes": fragment.get("bytes") or 0})
+    return recovered
 
 
 def chosen_rep(rows: list[dict], number: int) -> str | None:
@@ -191,7 +207,7 @@ def chosen_rep(rows: list[dict], number: int) -> str | None:
 
 def score_run(content: dict, run_id: str) -> dict:
     player = capture_json(RUNS / f"{run_id}-player.json") or {}
-    rows = downloads_for(run_id)
+    rows = downloads_for(run_id, player)
     downloaded = sum(row["bytes"] for row in rows)
     ranges = player.get("playedRanges") or []
     width = content["width"]

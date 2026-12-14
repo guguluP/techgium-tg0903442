@@ -172,9 +172,11 @@
     const segDur = state.content.segmentDuration || 2;
     let capKbps;
     if (!(measured > 0)) capKbps = reps[0].bandwidth / 1000;
-    else capKbps = measured * Math.max(0.45, state.bufferSec / segDur) * 0.8;
+    else if (state.bufferSec < 1.5) capKbps = measured * 0.55;
+    else if (state.bufferSec >= segDur * 2.5) capKbps = measured * 0.95;
+    else capKbps = measured * 0.8;
 
-    let pos = posUnder(reps, measured > 0 ? measured * 0.9 : reps[0].bandwidth / 1000);
+    let pos = posUnder(reps, capKbps);
     let rule = "throughput";
     const pWatch = seg ? state.pWatch[seg.index] : null;
 
@@ -201,11 +203,9 @@
       rule = "simple-rung";
     } else if (seg && seg.class === "complex") {
       const floor = Math.min(complexMin, reps.length - 1);
-      // A near-certain viewer of a hard scene may spend a little ahead of
-      // the buffer cap; quality mode also holds a minimum rung floor.
-      const spendAhead = state.kind === "joint" && state.profile !== "auto" && pWatch != null && pWatch >= 0.9 ? 0.75 : 1;
-      pos = reps[floor].bandwidth / 1000 * spendAhead <= capKbps ? floor : posUnder(reps, capKbps);
-      if (state.mode === "quality" && state.bufferSec >= 2 && capKbps >= 1200) {
+      const affordable = posUnder(reps, capKbps);
+      pos = reps[floor].bandwidth / 1000 <= capKbps ? floor : affordable;
+      if (state.mode === "quality" && state.bufferSec >= 3 && measured > 0 && reps[Math.min(2, reps.length - 1)].bandwidth / 1000 <= capKbps) {
         pos = Math.max(pos, Math.min(2, reps.length - 1));
       }
       rule = "complex-rung";
