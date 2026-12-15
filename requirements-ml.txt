@@ -1,0 +1,6 @@
+# Offline only. The demo server and the browser do not import these.
+numpy==2.2.6
+pandas==2.2.3
+opencv-python-headless==4.11.0.86
+scikit-learn==1.6.1
+joblib==1.4.2

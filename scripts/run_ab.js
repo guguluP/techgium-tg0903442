@@ -42,6 +42,12 @@ const jobs = [
 ];
 // ABLATION=1 also records each module on its own, so the contribution of
 // predictive prefetch and of content-aware allocation can be separated.
+if (process.env.ML === "1") {
+  jobs.push(
+    ["linear", "ml", "linear-ml"],
+    ["skip", "ml", "skip-ml"]
+  );
+}
 if (process.env.ABLATION === "1") {
   jobs.push(
     ["linear", "content", "linear-content"],

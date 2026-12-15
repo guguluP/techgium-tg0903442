@@ -130,7 +130,7 @@ function endStall() {
 let appliedHorizon = 0;
 
 function adaptiveHorizon() {
-  return policyEl.value === "joint" || policyEl.value === "prefetch";
+  return policyEl.value === "joint" || policyEl.value === "prefetch" || policyEl.value === "ml";
 }
 function policyActive() {
   return policyEl.value !== "baseline";
@@ -167,8 +167,10 @@ function paintPolicy() {
     ruleEl.textContent = "default ABR + adaptive horizon";
     return;
   }
+  const pred = last && last.predVmaf != null ? ` · pred ${last.predVmaf}` : "";
+  const target = last && last.target != null ? ` · target ${last.target}` : "";
   ruleEl.textContent = last
-    ? `${last.rule} · seg ${last.segment + 1} · P(watch) ${last.pWatch} · ${Math.round(last.bandwidth / 1000)} kbps · ${last.profile}/${last.mode}`
+    ? `${last.rule} · seg ${last.segment + 1} · P(watch) ${last.pWatch} · ${Math.round(last.bandwidth / 1000)} kbps · ${last.profile}/${last.mode}${target}${pred}`
     : "waiting";
 }
 
@@ -654,7 +656,7 @@ function bindPlayback() {
 
 function settingsFor(policy) {
   const bufferTarget =
-    policy === "joint" || policy === "prefetch" ? Math.max(2, JointPolicy.horizon()) : 12;
+    policy === "joint" || policy === "prefetch" || policy === "ml" ? Math.max(2, JointPolicy.horizon()) : 12;
   return {
     debug: { logLevel: 0 },
     streaming: {
@@ -716,7 +718,7 @@ async function startRun() {
   }
   player = dashjs.MediaPlayer().create();
   player.updateSettings(settingsFor(policyEl.value));
-  if (policyEl.value === "joint" || policyEl.value === "content") {
+  if (policyEl.value === "joint" || policyEl.value === "content" || policyEl.value === "ml") {
     const ruleFactory = dashjs.FactoryMaker.getClassFactory(JointAllocationRule);
     player.addABRCustomRule("qualitySwitchRules", "JointAllocationRule", ruleFactory);
   }
