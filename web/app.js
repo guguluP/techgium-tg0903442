@@ -591,6 +591,23 @@ function finish(status) {
   }).then((response) => settle(response.ok)).catch(() => settle(false));
 }
 
+function playbackDuration() {
+  const fromPlayer = player && typeof player.duration === "function" ? Number(player.duration()) : NaN;
+  if (Number.isFinite(fromPlayer) && fromPlayer > 0) return fromPlayer;
+  if (Number.isFinite(playerEl.duration) && playerEl.duration > 0) return playerEl.duration;
+  if (content && Number.isFinite(content.duration) && content.duration > 0) return content.duration;
+  return 24;
+}
+
+function seekPlayback(seconds) {
+  const duration = playbackDuration();
+  const target = Math.min(Math.max(0, Number(seconds) || 0), Math.max(0, duration - 0.05));
+  closeRange();
+  if (player && typeof player.seek === "function") player.seek(target);
+  else playerEl.currentTime = target;
+  return target;
+}
+
 function bindPlayback() {
   playerEl.addEventListener("playing", () => {
     if (ttff == null) ttff = performance.now() - startedAt;
@@ -628,9 +645,9 @@ function bindPlayback() {
     if (sessionEl.value === "skip" && !sawSeek && playerEl.currentTime >= 3.2) {
       sawSeek = true;
       closeRange();
-      playerEl.currentTime = content.seekTarget;
+      seekPlayback(content.seekTarget);
     }
-    if (playerEl.duration && playerEl.currentTime >= playerEl.duration - 0.12) finish("ended");
+    if (playerEl.currentTime >= playbackDuration() - 0.12) finish("ended");
   });
   playerEl.addEventListener("ended", () => finish("ended"));
 }
@@ -875,7 +892,8 @@ async function boot() {
   document.querySelector("#seek-now")?.addEventListener("click", () => {
     if (!player) return;
     closeRange();
-    playerEl.currentTime = content.seekTarget;
+    sawSeek = true;
+    seekPlayback(content.seekTarget);
   });
   document.querySelector("#repeat")?.addEventListener("click", () => {
     repeatBoth().catch(() => setStatus("The repeated comparison stopped."));
@@ -887,20 +905,34 @@ async function boot() {
   document.querySelector("#download-log")?.addEventListener("click", downloadLog);
   const scrub = document.querySelector("#scrub");
   if (scrub) {
-    scrub.disabled = true;
     let scrubbing = false;
+    const syncScrub = () => {
+      const duration = playbackDuration();
+      scrub.max = String(duration);
+      scrub.disabled = !player;
+      if (!scrubbing && player) scrub.value = String(playerEl.currentTime || 0);
+    };
+    const applyScrub = () => {
+      if (!player) return;
+      scrubbing = true;
+      sawSeek = true;
+      seekPlayback(Number(scrub.value));
+    };
     scrub.addEventListener("pointerdown", () => { scrubbing = true; });
+    scrub.addEventListener("input", applyScrub);
     scrub.addEventListener("change", () => {
+      applyScrub();
       scrubbing = false;
-      if (playerEl.duration) playerEl.currentTime = Number(scrub.value);
     });
-    playerEl.addEventListener("timeupdate", () => {
-      if (!scrubbing && playerEl.duration) {
-        scrub.disabled = false;
-        scrub.max = String(playerEl.duration);
-        scrub.value = String(playerEl.currentTime || 0);
-      }
+    scrub.addEventListener("pointerup", () => { scrubbing = false; });
+    scrub.addEventListener("pointercancel", () => { scrubbing = false; });
+    playerEl.addEventListener("timeupdate", syncScrub);
+    playerEl.addEventListener("durationchange", syncScrub);
+    playerEl.addEventListener("seeked", () => {
+      scrubbing = false;
+      syncScrub();
     });
+    syncScrub();
   }
   if (params.get("auto") === "1") startRun().catch(() => finish("error"));
   loadResults().catch(() => {});
