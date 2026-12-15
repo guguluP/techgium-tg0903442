@@ -188,8 +188,8 @@ def build_mezzanine() -> Path:
     return mezz
 
 
-def segment_sizes(mezz: Path) -> list[int]:
-    out_dir = WORK / "crf"
+def segment_sizes(mezz: Path, out_dir: Path | None = None) -> list[int]:
+    out_dir = out_dir or (WORK / "crf")
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
@@ -253,10 +253,11 @@ def classify(sizes: list[int]) -> list[str]:
     return labels
 
 
-def encode_ladder(mezz: Path) -> None:
-    if MEDIA.exists():
-        shutil.rmtree(MEDIA)
-    MEDIA.mkdir(parents=True)
+def encode_ladder(mezz: Path, dest: Path | None = None) -> None:
+    dest = dest or MEDIA
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
     gop = str(int(FPS * SEG_DUR))
     cmd = [
         "ffmpeg",
@@ -312,13 +313,14 @@ def encode_ladder(mezz: Path) -> None:
         "init-$RepresentationID$.m4s",
         "-media_seg_name",
         "chunk-$RepresentationID$-$Number%05d$.m4s",
-        str(MEDIA / "stream.mpd"),
+        str(dest / "stream.mpd"),
     ]
     run(cmd)
 
 
-def parse_mpd() -> list[dict]:
-    text = (MEDIA / "stream.mpd").read_text()
+def parse_mpd(media: Path | None = None) -> list[dict]:
+    media = media or MEDIA
+    text = (media / "stream.mpd").read_text()
     reps = []
     for match in re.finditer(r"<Representation\b([^>]*)>", text):
         attrs = dict(re.findall(r'(\w+)="([^"]*)"', match.group(1)))
@@ -338,9 +340,10 @@ def parse_mpd() -> list[dict]:
     return reps
 
 
-def vmaf_segment(rep_id: str, number: int, mezz: Path, start: float) -> float:
-    init = MEDIA / f"init-{rep_id}.m4s"
-    chunk = MEDIA / f"chunk-{rep_id}-{number:05d}.m4s"
+def vmaf_segment(rep_id: str, number: int, mezz: Path, start: float, media: Path | None = None) -> float:
+    media = media or MEDIA
+    init = media / f"init-{rep_id}.m4s"
+    chunk = media / f"chunk-{rep_id}-{number:05d}.m4s"
     wrapped = WORK / "probe-chunk.mp4"
     data = init.read_bytes() + chunk.read_bytes()
     raw = WORK / "probe-chunk.m4s"
@@ -487,7 +490,22 @@ def main() -> None:
             {"until": 180, "kbps": 2000},
         ],
     }
-    (WEB / "content.json").write_text(json.dumps(content, indent=2))
+    previous = {}
+    if (WEB / "content.json").exists():
+        try:
+            previous = json.loads((WEB / "content.json").read_text())
+        except json.JSONDecodeError:
+            previous = {}
+    for key in ("segmentScores", "watchPrior"):
+        if key in previous and key not in content:
+            content[key] = previous[key]
+    try:
+        from complexity_predict import attach_predictions
+
+        attach_predictions(content, mezz)
+    except Exception as exc:
+        print(f"predVmaf skipped: {exc}")
+    (WEB / "content.json").write_text(json.dumps(content, indent=2) + "\n")
     (WEB / "trace.json").write_text(json.dumps(trace, indent=2))
     print(json.dumps({"segments": [{k: s[k] for k in ("index", "scene", "class", "crfBytes")} for s in segments], "seekTarget": seek_target, "rungGuide": content["rungGuide"]}, indent=2))
 

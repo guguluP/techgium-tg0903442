@@ -54,7 +54,7 @@
     const opts = options || {};
     state.profile = PROFILES[opts.profile] ? opts.profile : "auto";
     state.mode = MODES[opts.mode] ? opts.mode : "balanced";
-    state.kind = ["joint", "content", "prefetch"].includes(opts.kind) ? opts.kind : "joint";
+    state.kind = ["joint", "content", "prefetch", "ml"].includes(opts.kind) ? opts.kind : "joint";
     state.learned = Array.isArray(opts.learned) ? opts.learned : null;
     state.content = content;
     state.pWatch = content.segments.map((seg, index) => priorFor(seg, index));
@@ -153,6 +153,15 @@
     return pos;
   }
 
+  // balanced matches the VMAF 85 probe floor. quality and saver are starting
+  // proposals; content.complexityModel.targets overrides them when present.
+  const ML_TARGETS = { quality: 90, balanced: 85, saver: 75 };
+
+  function mlTargets() {
+    const fromContent = state.content && state.content.complexityModel && state.content.complexityModel.targets;
+    return Object.assign({}, ML_TARGETS, fromContent || {});
+  }
+
   function decide(args) {
     const reps = sortedReps(args.bitrateList || []);
     if (!reps.length || !state.content) return { quality: 0, reason: { rule: "empty" } };
@@ -178,12 +187,13 @@
 
     let pos = posUnder(reps, capKbps);
     let rule = "throughput";
+    state._ml = null;
     const pWatch = seg ? state.pWatch[seg.index] : null;
 
     if (state.kind === "prefetch") {
       // Ablation: adaptive horizon only, rung choice stays throughput-based.
       rule = "prefetch-only-throughput";
-    } else if (state.kind === "joint" && state.confidence < 0.25) {
+    } else if ((state.kind === "joint" || state.kind === "ml") && state.confidence < 0.25) {
       rule = "fallback-abr";
       if (Number.isInteger(args.baseQuality)) {
         const found = reps.findIndex((rep) => rep.quality === args.baseQuality);
@@ -192,11 +202,26 @@
       if (pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
         pos = Math.min(pos, 1, reps.length - 1);
       }
-    } else if (state.kind === "joint" && pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
+    } else if ((state.kind === "joint" || state.kind === "ml") && pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
       // Module 1 in the decision: a segment the viewer will probably skip
       // never earns an expensive rung, however good the throughput looks.
       pos = Math.min(pos, 1, reps.length - 1);
       rule = "low-watch-probability";
+    } else if (state.kind === "ml" && seg && seg.predVmaf) {
+      const preds = seg.predVmaf;
+      const target = mlTargets()[state.mode] ?? ML_TARGETS.balanced;
+      let pick = reps.length - 1;
+      for (let i = 0; i < reps.length; i += 1) {
+        const v = Number(preds[String(reps[i].quality)] ?? preds[String(i)]);
+        if (Number.isFinite(v) && v >= target) {
+          pick = i;
+          break;
+        }
+      }
+      const affordable = posUnder(reps, capKbps);
+      pos = Math.min(pick, affordable);
+      rule = "ml-target-vmaf";
+      state._ml = { target, pred: Number(preds[String(reps[pos].quality)] ?? preds[String(pos)]) };
     } else if (seg && seg.class === "simple") {
       const cheap = Math.min(simpleMax, reps.length - 1);
       pos = reps[cheap].bandwidth / 1000 <= capKbps ? cheap : posUnder(reps, capKbps);
@@ -226,6 +251,8 @@
       throughputKbps: Math.round(measured || 0),
       capKbps: Math.round(capKbps),
       bandwidth: chosen.bandwidth,
+      target: state._ml ? state._ml.target : null,
+      predVmaf: state._ml && Number.isFinite(state._ml.pred) ? Number(state._ml.pred.toFixed(2)) : null,
       profile: state.profile,
       mode: state.mode,
       kind: state.kind,

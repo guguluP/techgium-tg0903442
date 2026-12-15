@@ -38,6 +38,25 @@ def version_of(cmd: list[str]) -> str | None:
     return text[0] if text else None
 
 
+def ml_rows() -> list[tuple[str, bool, str, str]]:
+    rows = []
+    for module, package in (
+        ("cv2", "opencv-python-headless"),
+        ("numpy", "numpy"),
+        ("sklearn", "scikit-learn"),
+        ("joblib", "joblib"),
+    ):
+        try:
+            imported = __import__(module)
+            detail = getattr(imported, "__version__", "present")
+            ok = True
+        except Exception:
+            detail = "not installed"
+            ok = False
+        rows.append((f"ML package {package}", ok, str(detail), "pip install -r requirements-ml.txt"))
+    return rows
+
+
 def main() -> int:
     rows: list[tuple[str, bool, str, str]] = []
 
@@ -79,6 +98,9 @@ def main() -> int:
         rows.append(("ffmpeg libvmaf filter (VMAF scoring)", "libvmaf" in filters,
                      "present" if "libvmaf" in filters else "missing",
                      "Install an ffmpeg build with libvmaf (e.g. a static build)"))
+
+    if "--ml" in sys.argv:
+        rows.extend(ml_rows())
 
     width = max(len(name) for name, *_ in rows)
     demo_ready = rows[0][1]

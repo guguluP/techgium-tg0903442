@@ -84,7 +84,24 @@ Scoring needs the reference mezzanine and an ffmpeg built with libvmaf. The mezz
 python3 scripts/prepare.py
 ```
 
-That re-downloads the source clips and re-encodes, so do not run it over a demo copy you are about to present — the committed ladder and `runs/summary.json` are the evaluated artefacts.
+That re-downloads the source clips and re-encodes, so do not run it over a demo copy you are about to present — the committed ladder and `runs/summary.json` are the evaluated artefacts. If `models/complexity_vmaf.joblib` is present, `prepare.py` also writes `predVmaf` on each segment and keeps `segmentScores` and `watchPrior`. Without the model file it leaves the CRF class rules in place.
+
+## Module 2 ML scene complexity
+
+The browser does not run a model. Offline scripts predict each segment's VMAF at the four rungs, and the `ml` policy fetches the lowest rung whose prediction meets the mode target (balanced 85, quality 90, saver 75 until those last two are tuned on validation clips). Bandwidth and buffer caps, Module 1, and the class-rule fallback stay as they are.
+
+```bash
+python3 -m venv .venv-ml && . .venv-ml/bin/activate
+pip install -r requirements-ml.txt
+python3 scripts/features.py --self-check
+python3 scripts/build_dataset.py --limit 2 --max-segments 4   # full run omits --limit
+python3 scripts/features.py work/dataset/<clip>/mezz.mp4       # or a joined features.csv
+python3 scripts/train_complexity.py
+ML=1 node scripts/run_ab.js
+python3 scripts/score.py linear-ml skip-ml
+```
+
+`train_complexity.py` keeps the model only when clip-wise rung choice and VMAF shortfall beat both the CRF-class rule and a regressor trained on CRF size alone. The 4K ladder is not in this tree; it waits on those measured 720p results. Phase 6 in the plan stays a separate branch.
 
 ## Picture and metadata
 
