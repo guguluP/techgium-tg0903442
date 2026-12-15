@@ -210,9 +210,10 @@
     } else if (state.kind === "ml" && seg && seg.predVmaf) {
       const preds = seg.predVmaf;
       const target = mlTargets()[state.mode] ?? ML_TARGETS.balanced;
+      const predicted = (index) => Number(preds[String(index)] ?? preds[String(reps[index].quality)]);
       let pick = reps.length - 1;
       for (let i = 0; i < reps.length; i += 1) {
-        const v = Number(preds[String(reps[i].quality)] ?? preds[String(i)]);
+        const v = predicted(i);
         if (Number.isFinite(v) && v >= target) {
           pick = i;
           break;
@@ -221,7 +222,7 @@
       const affordable = posUnder(reps, capKbps);
       pos = Math.min(pick, affordable);
       rule = "ml-target-vmaf";
-      state._ml = { target, pred: Number(preds[String(reps[pos].quality)] ?? preds[String(pos)]) };
+      state._ml = { target, pred: predicted(pos) };
     } else if (seg && seg.class === "simple") {
       const cheap = Math.min(simpleMax, reps.length - 1);
       pos = reps[cheap].bandwidth / 1000 <= capKbps ? cheap : posUnder(reps, capKbps);

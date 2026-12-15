@@ -38,11 +38,15 @@ DEMO_CLIPS = {"akiyo", "jellyfish", "sintel", "demo", "mezzanine"}
 def load_frame() -> pd.DataFrame:
     segments = pd.read_csv(SEGMENTS)
     features = pd.read_csv(FEATURES)
+    segments["segment"] = segments["segment"].astype(int)
+    features["segment"] = features["segment"].astype(int)
     frame = segments.merge(features, on=["clip", "segment"], suffixes=("", "_feat"))
-    if "crf_bytes" not in frame.columns and "crfBytes" in frame.columns:
-        frame["crf_bytes"] = frame["crfBytes"]
-    if "crfBytes" in frame.columns and "crf_bytes" in frame.columns:
-        frame["crf_bytes"] = frame["crf_bytes"].fillna(frame["crfBytes"])
+    if "crf_bytes" not in frame.columns:
+        frame["crf_bytes"] = 0.0
+    if "crfBytes" in frame.columns:
+        size = pd.to_numeric(frame["crfBytes"], errors="coerce")
+        current = pd.to_numeric(frame["crf_bytes"], errors="coerce")
+        frame["crf_bytes"] = current.where(current > 0, size)
     missing = [name for name in FEATURE_COLUMNS + RUNG_COLS + ["clip"] if name not in frame.columns]
     if missing:
         raise SystemExit(f"dataset is missing columns: {missing}")
@@ -56,18 +60,20 @@ def load_frame() -> pd.DataFrame:
     return frame
 
 
+def make_estimator(name: str):
+    if name == "random_forest":
+        inner = RandomForestRegressor(n_estimators=80, max_depth=6, min_samples_leaf=2, random_state=0, n_jobs=1)
+    elif name == "hist_gradient_boosting":
+        inner = HistGradientBoostingRegressor(max_depth=4, max_iter=80, learning_rate=0.08, random_state=0)
+    elif name == "gradient_boosting":
+        inner = GradientBoostingRegressor(n_estimators=60, max_depth=3, learning_rate=0.08, random_state=0)
+    else:
+        raise KeyError(name)
+    return MultiOutputRegressor(inner)
+
+
 def estimators():
-    return {
-        "random_forest": MultiOutputRegressor(
-            RandomForestRegressor(n_estimators=80, max_depth=6, min_samples_leaf=2, random_state=0, n_jobs=1)
-        ),
-        "hist_gradient_boosting": MultiOutputRegressor(
-            HistGradientBoostingRegressor(max_depth=4, max_iter=80, learning_rate=0.08, random_state=0)
-        ),
-        "gradient_boosting": MultiOutputRegressor(
-            GradientBoostingRegressor(n_estimators=60, max_depth=3, learning_rate=0.08, random_state=0)
-        ),
-    }
+    return {name: make_estimator(name) for name in ("random_forest", "hist_gradient_boosting", "gradient_boosting")}
 
 
 def oracle_choice(y_row: np.ndarray, target: float) -> int:
@@ -132,6 +138,7 @@ def evaluate(frame: pd.DataFrame) -> dict:
         short = []
         extra = []
         mae = []
+        per_rung = []
         for train_idx, test_idx in splitter.split(matrix, y, groups):
             model = make_model()
             model.fit(matrix[train_idx], y[train_idx])
@@ -141,11 +148,20 @@ def evaluate(frame: pd.DataFrame) -> dict:
             short.append(decision["meanVmafShortfall"])
             extra.append(decision["meanExtraRungs"])
             mae.append(float(np.mean(np.abs(pred - y[test_idx]))))
+            per_rung.append(regression_scores(y[test_idx], pred))
+        rung_mean = {}
+        for index in range(y.shape[1]):
+            key = f"r{index}"
+            rung_mean[key] = {
+                "mae": float(np.mean([item[key]["mae"] for item in per_rung])),
+                "rmse": float(np.mean([item[key]["rmse"] for item in per_rung])),
+            }
         return {
             "rungAccuracy": float(np.mean(acc)),
             "meanVmafShortfall": float(np.mean(short)),
             "meanExtraRungs": float(np.mean(extra)),
             "mae": float(np.mean(mae)),
+            "perRung": rung_mean,
         }
 
     # Baseline A uses the class label's mean VMAF curve from the training fold.
@@ -179,14 +195,43 @@ def evaluate(frame: pd.DataFrame) -> dict:
         x_size,
     )
     candidates = {}
-    for name, model in estimators().items():
-        kind = type(model.estimator)
-        summary = run_model(name, lambda kind=kind: MultiOutputRegressor(kind(**model.estimator.get_params())), x_full)
+    for name in estimators():
+        summary = run_model(name, lambda name=name: make_estimator(name), x_full)
         report["models"][name] = summary
         candidates[name] = summary
         print(name, json.dumps(summary))
     print("baselines", json.dumps({k: report["models"][k] for k in ("baseline_crf_class", "baseline_crf_bytes")}))
     return report, candidates
+
+
+def write_demo_predictions() -> str:
+    """Held-out predictions for the 12 demo segments. Does not rewrite content.json."""
+    content_path = ROOT / "web" / "content.json"
+    if not content_path.exists():
+        return "skipped: web/content.json missing"
+    content = json.loads(content_path.read_text())
+    mezz = ROOT / content.get("mezzanine", "work/mezzanine.mp4")
+    if not mezz.exists():
+        return f"skipped: mezzanine missing ({mezz})"
+    from complexity_predict import load_bundle, predict_rows
+    from features import segment_rows
+
+    bundle = load_bundle()
+    if bundle is None:
+        return "skipped: model missing"
+    sizes = [seg.get("crfBytes", 0) for seg in content["segments"]]
+    rows = segment_rows(mezz, sizes)
+    if len(rows) < len(content["segments"]):
+        return f"skipped: {len(rows)} feature rows for {len(content['segments'])} segments"
+    predicted = predict_rows(bundle, rows[: len(content["segments"])])
+    payload = {
+        "segments": [
+            {"index": seg["index"], "class": seg.get("class"), "predVmaf": pred}
+            for seg, pred in zip(content["segments"], predicted)
+        ]
+    }
+    DEMO_PATH.write_text(json.dumps(payload, indent=2) + "\n")
+    return str(DEMO_PATH.relative_to(ROOT))
 
 
 def beats(candidate: dict, baseline: dict) -> bool:
@@ -214,7 +259,7 @@ def main() -> None:
         print(report["decision"])
     else:
         report["decision"] = f"adopt {winner}"
-        model = estimators()[winner]
+        model = make_estimator(winner)
         model.fit(frame[FEATURE_COLUMNS].to_numpy(dtype=np.float64), frame[RUNG_COLS].to_numpy(dtype=np.float64))
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
         dump(
@@ -234,6 +279,7 @@ def main() -> None:
             MODEL_PATH,
         )
         print("saved", MODEL_PATH)
+        report["demoPredictions"] = write_demo_predictions()
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(json.dumps(report, indent=2) + "\n")
     print("wrote", REPORT_PATH)

@@ -145,7 +145,8 @@ def iter_gray_segments(path: Path, frames_per_segment: int = SEG_FRAMES):
                 yield bucket
                 bucket = []
     finally:
-        proc.stdout.close()
+        if proc.poll() is None:
+            proc.kill()
         proc.wait()
     if bucket and len(bucket) >= frames_per_segment // 2:
         yield bucket
@@ -175,7 +176,7 @@ def write_csv(rows: list[dict], dest: Path) -> None:
 
 def self_check() -> None:
     cv2 = _require_cv2()
-    still = np.full((HEIGHT, WIDTH), 40, dtype=np.uint8)
+    still = np.full((90, 160), 40, dtype=np.uint8)
     moving = []
     for i in range(8):
         frame = still.copy()

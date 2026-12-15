@@ -49,67 +49,67 @@ SOURCES = [
     },
     {
         "clip": "vidyo1",
-        "url": "https://media.xiph.org/video/derf/y4m/vidyo1_1280x720_60.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/vidyo1_720p_60fps.y4m",
         "licence": "Xiph derf, marked public domain",
         "native": "1280x720",
     },
     {
         "clip": "vidyo3",
-        "url": "https://media.xiph.org/video/derf/y4m/vidyo3_1280x720_60.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/vidyo3_720p_60fps.y4m",
         "licence": "Xiph derf, marked public domain",
         "native": "1280x720",
     },
     {
         "clip": "vidyo4",
-        "url": "https://media.xiph.org/video/derf/y4m/vidyo4_1280x720_60.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/vidyo4_720p_60fps.y4m",
         "licence": "Xiph derf, marked public domain",
         "native": "1280x720",
     },
     {
         "clip": "mobcal",
-        "url": "https://media.xiph.org/video/derf/y4m/mobcal_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/720p50_mobcal_ter.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "parkrun",
-        "url": "https://media.xiph.org/video/derf/y4m/parkrun_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/720p50_parkrun_ter.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "shields",
-        "url": "https://media.xiph.org/video/derf/y4m/shields_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/720p50_shields_ter.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "stockholm",
-        "url": "https://media.xiph.org/video/derf/y4m/stockholm_1280x720_60.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/720p5994_stockholm_ter.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "ducks_take_off",
-        "url": "https://media.xiph.org/video/derf/y4m/ducks_take_off_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/ducks_take_off_420_720p50.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "in_to_tree",
-        "url": "https://media.xiph.org/video/derf/y4m/in_to_tree_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/in_to_tree_420_720p50.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "old_town_cross",
-        "url": "https://media.xiph.org/video/derf/y4m/old_town_cross_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/old_town_cross_420_720p50.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
     {
         "clip": "park_joy",
-        "url": "https://media.xiph.org/video/derf/y4m/park_joy_1280x720_50.y4m",
+        "url": "https://media.xiph.org/video/derf/y4m/park_joy_420_720p50.y4m",
         "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
         "native": "1280x720",
     },
@@ -180,29 +180,38 @@ def normalise(src: Path, dest: Path) -> None:
 
 
 def label_clip(clip: str, mezz: Path, max_segments: int | None) -> list[dict]:
+    import cv2
+    from features import features_for_frames, write_csv
+
     ladder = WORK / clip / "ladder"
     prepare.encode_ladder(mezz, ladder)
     reps = prepare.parse_mpd(ladder)
     sizes = prepare.segment_sizes(mezz, WORK / clip / "crf")
     labels = prepare.classify(sizes)
     rows = []
+    feature_rows = []
     kept = 0
     for index, frames in enumerate(iter_gray_segments(mezz)):
-        if max_segments is not None and kept >= max_segments:
-            break
         if index >= len(sizes):
+            break
+        if max_segments is not None and kept >= max_segments:
             break
         # Drop a window that contains a cut so the label is one scene.
         cut = False
         prev = None
-        import cv2
-
         for frame in frames[::3]:
             if prev is not None and is_cut(prev, frame, cv2):
                 cut = True
                 break
             prev = frame
         if cut:
+            continue
+        missing = [
+            rep["id"] for rep in reps
+            if not (ladder / f"chunk-{rep['id']}-{index + 1:05d}.m4s").exists()
+        ]
+        if missing:
+            print(f"{clip} seg {index} skipped, missing rungs {missing}", flush=True)
             continue
         row = {
             "clip": clip,
@@ -214,21 +223,16 @@ def label_clip(clip: str, mezz: Path, max_segments: int | None) -> list[dict]:
         for rung, rep in enumerate(reps):
             score = prepare.vmaf_segment(rep["id"], index + 1, mezz, row["start"], ladder)
             row[f"vmaf_r{rung}"] = round(score, 2)
-        rows.append(row)
-        kept += 1
-        print(f"{clip} seg {index} class {row['class']}", flush=True)
-    from features import features_for_frames, write_csv
-
-    by_index = {row["segment"]: row for row in rows}
-    feature_rows = []
-    for index, frames in enumerate(iter_gray_segments(mezz)):
-        row = by_index.get(index)
-        if row is None:
-            continue
         feat = features_for_frames(frames, row["crfBytes"])
         feat["clip"] = clip
         feat["segment"] = index
+        feat["has_cut"] = int(feat["cut_count"] > 0)
+        rows.append(row)
         feature_rows.append(feat)
+        kept += 1
+        print(f"{clip} seg {index} class {row['class']}", flush=True)
+    if not rows:
+        raise SystemExit(f"{clip}: no labelled segments")
     feat_path = OUT / "features.csv"
     existing = []
     if feat_path.exists():
@@ -243,16 +247,30 @@ def main() -> None:
     max_segments = arg_value("--max-segments", None)
     chosen = SOURCES[:limit] if limit else SOURCES
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "sources.json").write_text(json.dumps({"sources": chosen, "excluded": [
-        "Twitch clips, dinner, factory and life (copyright)",
-        "Netflix Chimera and El Fuente (CC BY-NC-ND; downscaling is a derivative)",
-        "Akiyo, Jellyfish and Sintel (demo title, held out of training)",
-    ]}, indent=2) + "\n")
+    (OUT / "sources.json").write_text(json.dumps({
+        "sources": SOURCES,
+        "selected": [source["clip"] for source in chosen],
+        "excluded": [
+            "Twitch clips, dinner, factory and life (copyright)",
+            "Netflix Chimera and El Fuente (CC BY-NC-ND; downscaling is a derivative)",
+            "Akiyo, Jellyfish and Sintel (demo title, held out of training)",
+        ],
+    }, indent=2) + "\n")
     all_rows: list[dict] = []
     dest = OUT / "segments.csv"
+    feat_path = OUT / "features.csv"
     if dest.exists():
         with dest.open() as handle:
             all_rows.extend(list(csv.DictReader(handle)))
+    feature_clips = set()
+    if feat_path.exists():
+        with feat_path.open() as handle:
+            feature_clips = {row["clip"] for row in csv.DictReader(handle)}
+    # A clip is finished only when both tables have it. Drop a half-written clip.
+    selected = {source["clip"] for source in chosen}
+    incomplete = {row["clip"] for row in all_rows if row["clip"] in selected and row["clip"] not in feature_clips}
+    if incomplete:
+        all_rows = [row for row in all_rows if row["clip"] not in incomplete]
     done = {row["clip"] for row in all_rows}
     for source in chosen:
         if source["clip"] in done:
