@@ -17,7 +17,13 @@
       "crfBytes": 245865,
       "class": "simple",
       "scene": "Talking head",
-      "pWatch": 0.9
+      "pWatch": 0.9,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.7,
+        "3": 94.61
+      }
     },
     {
       "index": 1,
@@ -27,7 +33,13 @@
       "crfBytes": 277162,
       "class": "simple",
       "scene": "Talking head",
-      "pWatch": 0.9
+      "pWatch": 0.9,
+      "predVmaf": {
+        "0": 74.7,
+        "1": 88.37,
+        "2": 92.91,
+        "3": 94.73
+      }
     },
     {
       "index": 2,
@@ -37,7 +49,13 @@
       "crfBytes": 240018,
       "class": "simple",
       "scene": "Talking head",
-      "pWatch": 0.9
+      "pWatch": 0.9,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.7,
+        "3": 94.61
+      }
     },
     {
       "index": 3,
@@ -47,7 +65,13 @@
       "crfBytes": 247270,
       "class": "simple",
       "scene": "Talking head",
-      "pWatch": 0.9
+      "pWatch": 0.9,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.7,
+        "3": 94.61
+      }
     },
     {
       "index": 4,
@@ -57,7 +81,13 @@
       "crfBytes": 820733,
       "class": "complex",
       "scene": "High detail",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.75,
+        "3": 94.63
+      }
     },
     {
       "index": 5,
@@ -67,7 +97,13 @@
       "crfBytes": 813143,
       "class": "complex",
       "scene": "High detail",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.75,
+        "3": 94.63
+      }
     },
     {
       "index": 6,
@@ -77,7 +113,13 @@
       "crfBytes": 813266,
       "class": "complex",
       "scene": "High detail",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.75,
+        "3": 94.63
+      }
     },
     {
       "index": 7,
@@ -87,7 +129,13 @@
       "crfBytes": 816956,
       "class": "complex",
       "scene": "High detail",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 73.47,
+        "1": 87.82,
+        "2": 92.75,
+        "3": 94.63
+      }
     },
     {
       "index": 8,
@@ -97,7 +145,13 @@
       "crfBytes": 389945,
       "class": "simple",
       "scene": "Action",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 72.86,
+        "1": 87.55,
+        "2": 92.62,
+        "3": 94.56
+      }
     },
     {
       "index": 9,
@@ -107,7 +161,13 @@
       "crfBytes": 544045,
       "class": "medium",
       "scene": "Action",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 72.86,
+        "1": 87.55,
+        "2": 92.62,
+        "3": 94.56
+      }
     },
     {
       "index": 10,
@@ -117,7 +177,13 @@
       "crfBytes": 526795,
       "class": "medium",
       "scene": "Action",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 72.86,
+        "1": 87.55,
+        "2": 92.62,
+        "3": 94.56
+      }
     },
     {
       "index": 11,
@@ -127,7 +193,13 @@
       "crfBytes": 561754,
       "class": "medium",
       "scene": "Action",
-      "pWatch": 0.78
+      "pWatch": 0.78,
+      "predVmaf": {
+        "0": 72.86,
+        "1": 87.55,
+        "2": 92.62,
+        "3": 94.56
+      }
     }
   ],
   "representations": [
@@ -468,5 +540,29 @@
         "ssim": 0.98966
       }
     }
-  ]
+  ],
+  "complexityModel": {
+    "name": "random_forest",
+    "version": "proof-1",
+    "features": [
+      "si_mean",
+      "si_max",
+      "ti_mean",
+      "ti_max",
+      "flow_mean",
+      "flow_p90",
+      "flow_max",
+      "edge_mean",
+      "luma_mean",
+      "luma_std",
+      "cut_count",
+      "crf_bytes"
+    ],
+    "trainedOn": "proof: FourPeople and Johnny, 4 segments",
+    "targets": {
+      "balanced": 85,
+      "quality": 90,
+      "saver": 75
+    }
+  }
 }
