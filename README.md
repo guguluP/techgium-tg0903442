@@ -15,18 +15,25 @@ Preference modes (Quality / Balanced / Data saver) move the simple-scene cap, co
 
 ## Results
 
-Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode, re-scored after the throughput cap. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched. One run per cell.
-
-The skip/baseline cell below is that recorded lab pass. A later replay of the same player downloaded more on skip/baseline: about 6.35 MB as the page counted completed fragments, 6.99 MB in the origin log (the seek aborts a segment the service worker has already fetched), and about 14.08 VMAF/MB on the page. The hosted copy of one replay showed about 5.23 MB and 16.52 VMAF/MB. The **+16.4%** figure compares joint with the older 4.95 MB baseline, so it is not a claim about those later replays. Hosted and local runs of one commit can also diverge because Vercel adds real network delay under the same service-worker trace.
+Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched and a segment the seek aborts after the service worker has fetched it. One fresh run per cell, scored with libvmaf against `work/mezzanine.mp4`. The byte totals are the origin log. Hosted runs can still differ because Vercel adds real network delay under the same service-worker trace.
 
 | Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 1.92 s | 116 ms |
-| Linear | Joint policy | 4.63 MB | 85.92 | 0.9840 | **18.54 (+42.7%)** | **0.27 s** | 118 ms |
-| Skip to hard scene | Default ABR | 4.95 MB | 79.07 | 0.9766 | 15.98 | 5.31 s | 92 ms |
-| Skip to hard scene | Joint policy | 4.46 MB | 82.99 | 0.9801 | **18.60 (+16.4%)** | 5.63 s | 86 ms |
+| Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 2.00 s | 85 ms |
+| Linear | Joint policy | 4.63 MB | 85.92 | 0.9840 | **18.54 (+42.7%)** | **0.27 s** | 115 ms |
+| Skip to hard scene | Default ABR | 6.99 MB | 89.53 | 0.9864 | 12.81 | 6.59 s | 103 ms |
+| Skip to hard scene | Joint policy | 4.46 MB | 83.04 | 0.9801 | **18.61 (+45.3%)** | **5.63 s** | 120 ms |
 
-On the linear session the joint policy uses about 34% fewer bytes and stalls less. On the skip session it still leads on VMAF per MB, and its stall is 0.32 s higher because the scripted seek now waits until 3.2 s so the opening prefetch is real. The ablation table below is the previous pass and was not re-run with this cap.
+On the linear session the joint policy uses about 34% fewer bytes and stalls less. On the skip session it uses about 36% fewer bytes and leads on VMAF per MB. The older skip/baseline cell was 4.95 MB and 15.98 VMAF/MB because it did not count `chunk-3-00004.m4s`, which the seek aborted after the worker had downloaded it. This table counts that segment (6.99 MB in both the origin log and `score.py`). The ablation table below is an earlier pass and was not re-run.
+
+ML target VMAF is a separate measurement, not a replacement for the joint headline. The same trace and mode, one run each:
+
+| Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Linear | ML target VMAF | 3.89 MB | 84.81 | 0.9831 | 21.82 | 0 s | 117 ms |
+| Skip to hard scene | ML target VMAF | 4.29 MB | 82.59 | 0.9796 | 19.26 | 4.95 s | 113 ms |
+
+The higher VMAF per MB comes with played segments whose measured score is under the balanced target of 85. On the linear ML run those are segments 5, 7, 8, 9, 10, and 11 (measured 82.2, 81.1, 81.7, 77.9, 84.5, and 84.8). On the skip ML run they are segments 7 and 8 (81.1 and 81.7). The buffer cap, and predictions that sit a few points above the measured score, are what put those rungs on screen.
 
 Ablation runs (same scripted profile, auto/balanced, single fresh run per cell, scored with libvmaf against the rebuilt mezzanine) isolate each module:
 
