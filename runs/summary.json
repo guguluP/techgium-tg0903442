@@ -15,13 +15,13 @@
       "trace": "recorded",
       "status": "ended",
       "downloadedBytes": 6990690,
-      "playedSeconds": 23.996,
+      "playedSeconds": 23.998,
       "meanVmaf": 90.792,
       "meanSsim": 0.98834,
       "vmafPerMegabyte": 12.988,
-      "stallSeconds": 1.918,
-      "stallRatio": 0.0799,
-      "ttffMs": 116,
+      "stallSeconds": 2.003,
+      "stallRatio": 0.0835,
+      "ttffMs": 85,
       "segments": [
         {
           "index": 0,
@@ -130,13 +130,13 @@
       "trace": "recorded",
       "status": "ended",
       "downloadedBytes": 4634979,
-      "playedSeconds": 23.998,
-      "meanVmaf": 85.921,
+      "playedSeconds": 24.0,
+      "meanVmaf": 85.923,
       "meanSsim": 0.98398,
       "vmafPerMegabyte": 18.538,
-      "stallSeconds": 0.265,
-      "stallRatio": 0.011,
-      "ttffMs": 118,
+      "stallSeconds": 0.27,
+      "stallRatio": 0.0113,
+      "ttffMs": 115,
       "segments": [
         {
           "index": 0,
@@ -244,14 +244,14 @@
       "mode": "balanced",
       "trace": "recorded",
       "status": "ended",
-      "downloadedBytes": 4946930,
-      "playedSeconds": 19.326,
-      "meanVmaf": 79.067,
-      "meanSsim": 0.97663,
-      "vmafPerMegabyte": 15.983,
-      "stallSeconds": 5.31,
-      "stallRatio": 0.2748,
-      "ttffMs": 92,
+      "downloadedBytes": 6991518,
+      "playedSeconds": 19.387,
+      "meanVmaf": 89.532,
+      "meanSsim": 0.98642,
+      "vmafPerMegabyte": 12.806,
+      "stallSeconds": 6.591,
+      "stallRatio": 0.34,
+      "ttffMs": 103,
       "segments": [
         {
           "index": 0,
@@ -282,8 +282,8 @@
           "class": "simple",
           "scene": "Talking head",
           "played": false,
-          "rep": null,
-          "bytes": 0
+          "rep": "3",
+          "bytes": 639700
         },
         {
           "index": 4,
@@ -314,40 +314,40 @@
           "class": "complex",
           "scene": "High detail",
           "played": true,
-          "rep": "0",
-          "bytes": 116044
+          "rep": "3",
+          "bytes": 658235
         },
         {
           "index": 8,
           "class": "simple",
           "scene": "Action",
           "played": true,
-          "rep": "0",
-          "bytes": 65658
+          "rep": "3",
+          "bytes": 366018
         },
         {
           "index": 9,
           "class": "medium",
           "scene": "Action",
           "played": true,
-          "rep": "2",
-          "bytes": 412650
+          "rep": "3",
+          "bytes": 593939
         },
         {
           "index": 10,
           "class": "medium",
           "scene": "Action",
           "played": true,
-          "rep": "2",
-          "bytes": 389789
+          "rep": "3",
+          "bytes": 563820
         },
         {
           "index": 11,
           "class": "medium",
           "scene": "Action",
           "played": true,
-          "rep": "2",
-          "bytes": 406136
+          "rep": "3",
+          "bytes": 614809
         }
       ]
     },
@@ -360,13 +360,13 @@
       "trace": "recorded",
       "status": "ended",
       "downloadedBytes": 4462494,
-      "playedSeconds": 19.383,
-      "meanVmaf": 82.989,
+      "playedSeconds": 19.38,
+      "meanVmaf": 83.035,
       "meanSsim": 0.98013,
-      "vmafPerMegabyte": 18.597,
-      "stallSeconds": 5.63,
+      "vmafPerMegabyte": 18.607,
+      "stallSeconds": 5.629,
       "stallRatio": 0.2905,
-      "ttffMs": 86,
+      "ttffMs": 120,
       "segments": [
         {
           "index": 0,
@@ -477,10 +477,10 @@
     },
     {
       "session": "skip",
-      "baselineVmafPerMegabyte": 15.983,
-      "jointVmafPerMegabyte": 18.597,
+      "baselineVmafPerMegabyte": 12.806,
+      "jointVmafPerMegabyte": 18.607,
       "jointHigher": true,
-      "stallNotWorse": false
+      "stallNotWorse": true
     }
   ]
 }
