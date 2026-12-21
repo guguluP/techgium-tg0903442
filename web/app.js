@@ -35,7 +35,8 @@ let stallMs = 0;
 let ttff = null;
 let startedAt = 0;
 let fragments = [];
-const shapedOrigin = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+let shapedOrigin = false;
+const fetchedBytes = new Map();
 const HISTORY_KEY = "tg0903442-watch-history";
 const TRACES = {
   recorded: [{ until: 0.9, kbps: 10000 }, { until: 180, kbps: 2000 }],
@@ -87,8 +88,7 @@ function renderGrid(fetched) {
     if (got) card.classList.add("fetched");
     const rep = got && content.representations.find((item) => item.id === got.rep);
     const kbps = rep ? `${Math.round(rep.bandwidth / 1000)} kbps` : "—";
-    const snap = policyActive() && window.JointPolicy ? JointPolicy.snapshot() : null;
-    const pWatch = snap && snap.pWatch[seg.index] != null ? snap.pWatch[seg.index] : seg.pWatch;
+    const pWatch = shownPWatch(seg);
     const now = playerEl.currentTime || 0;
     const played = rangeStart == null ? playedRanges : [...playedRanges, [rangeStart, now]];
     const past = seg.end <= now + 0.05;
@@ -172,6 +172,16 @@ function paintPolicy() {
   ruleEl.textContent = last
     ? `${last.rule} · seg ${last.segment + 1} · P(watch) ${last.pWatch} · ${Math.round(last.bandwidth / 1000)} kbps · ${last.profile}/${last.mode}${target}${pred}`
     : "waiting";
+}
+
+function shownPWatch(seg) {
+  const snap = policyActive() && window.JointPolicy ? JointPolicy.snapshot() : null;
+  if (snap && snap.pWatch[seg.index] != null) return snap.pWatch[seg.index];
+  if (profileEl.value === "auto") {
+    const learned = learnedVector();
+    if (learned && learned[seg.index] != null) return learned[seg.index];
+  }
+  return seg.pWatch;
 }
 
 function learnedVector() {
@@ -279,11 +289,13 @@ function paintLive(rows, downloaded, playedSeconds) {
 function gainAgainst() {
   const session = sessionEl.value;
   const trace = traceEl.value;
+  const policy = policyEl.value;
+  if (policy === "baseline") return "";
   const base = [...liveLog].reverse().find((row) => row.session === session && row.trace === trace && row.policy === "baseline" && row.done);
-  const joint = [...liveLog].reverse().find((row) => row.session === session && row.trace === trace && row.policy === "joint" && row.done);
-  if (!base || !joint || !base.perMb || !joint.perMb || !base.downloaded) return "";
-  const bytes = ((joint.downloaded - base.downloaded) / base.downloaded) * 100;
-  const perMb = ((joint.perMb - base.perMb) / base.perMb) * 100;
+  const current = [...liveLog].reverse().find((row) => row.session === session && row.trace === trace && row.policy === policy && row.done);
+  if (!base || !current || !base.perMb || !current.perMb || !base.downloaded) return "";
+  const bytes = ((current.downloaded - base.downloaded) / base.downloaded) * 100;
+  const perMb = ((current.perMb - base.perMb) / base.perMb) * 100;
   const signed = (value) => `${value >= 0 ? "+" : ""}${value.toFixed(0)}%`;
   return `Against default ABR on this trace: bytes ${signed(bytes)}, VMAF per MB ${signed(perMb)}.`;
 }
@@ -449,24 +461,66 @@ function showFetch(rows) {
   }
 }
 
+function pathKey(url) {
+  try {
+    return new URL(url, location.origin).pathname;
+  } catch {
+    return String(url || "");
+  }
+}
+
+function rowFromUrl(url, bytes) {
+  const chunk = String(url).match(/chunk-(.+)-(\d+)\.m4s/);
+  const init = String(url).match(/init-(.+)\.m4s/);
+  if (chunk) {
+    const rep = content.representations.find((item) => item.id === chunk[1]);
+    const size = bytes || (rep ? Math.round((rep.bandwidth * content.segmentDuration) / 8) : 0);
+    return { kind: "media", number: Number(chunk[2]), rep: chunk[1], bytes: size };
+  }
+  if (init) return { kind: "init", rep: init[1], bytes: bytes || 800 };
+  return null;
+}
+
 function rowsFromFragments() {
-  return fragments.flatMap((fragment) => {
+  const seen = new Set();
+  const rows = [];
+  fragments.forEach((fragment) => {
     const url = String(fragment.url || "");
-    const chunk = url.match(/chunk-(.+)-(\d+)\.m4s/);
-    const init = url.match(/init-(.+)\.m4s/);
-    if (chunk) {
-      const rep = content.representations.find((item) => item.id === chunk[1]);
-      const bytes = fragment.bytes || (rep ? Math.round((rep.bandwidth * content.segmentDuration) / 8) : 0);
-      return [{ kind: "media", number: Number(chunk[2]), rep: chunk[1], bytes }];
-    }
-    if (init) return [{ kind: "init", rep: init[1], bytes: fragment.bytes || 800 }];
-    return [];
+    const row = rowFromUrl(url, fragment.bytes);
+    if (!row) return;
+    seen.add(pathKey(url));
+    rows.push(row);
   });
+  fetchedBytes.forEach((bytes, url) => {
+    const key = pathKey(url);
+    if (seen.has(key)) return;
+    const row = rowFromUrl(url, bytes);
+    if (!row) return;
+    seen.add(key);
+    rows.push(row);
+  });
+  return rows;
+}
+
+async function accountingRows() {
+  if (shapedOrigin && runId) {
+    try {
+      const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/bytes`, { cache: "no-store" });
+      if (response.ok) {
+        const body = await response.json();
+        const logged = (body.requests || []).filter((row) => row.kind === "media" || row.kind === "init");
+        if (logged.some((row) => row.kind === "media")) return logged;
+      }
+    } catch {
+      // Fall back to what the player and the pace worker observed.
+    }
+  }
+  return rowsFromFragments();
 }
 
 async function pollBytes() {
   if (!runId) return;
-  showFetch(rowsFromFragments());
+  showFetch(await accountingRows());
 }
 
 function JointAllocationRule() {
@@ -544,20 +598,6 @@ function finish(status) {
     policySnapshot: policyActive() ? JointPolicy.snapshot() : null,
   };
   if (status === "ended") rememberRun();
-  const score = estimatePerMb(rowsFromFragments(), 0);
-  const stallSeconds = stallMs / 1000;
-  liveLog.push({
-    session: sessionEl.value,
-    policy: policyEl.value,
-    trace: traceEl.value,
-    perMb: status === "ended" ? score.perMb : null,
-    downloaded: score.downloaded,
-    mean: status === "ended" ? score.mean : null,
-    ssim: status === "ended" ? score.ssim : null,
-    stallSeconds: status === "ended" ? stallSeconds : null,
-    ttffMs: status === "ended" ? (ttff == null ? null : Math.round(ttff)) : null,
-    done: status === "ended",
-  });
   if (status === "stopped") {
     const hero = document.querySelector("#hero");
     const gain = document.querySelector("#gain");
@@ -582,15 +622,33 @@ function finish(status) {
       resolve(status);
     }
   };
-  if (!shapedOrigin) {
-    settle(false);
-    return;
-  }
-  fetch("/api/runs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  }).then((response) => settle(response.ok)).catch(() => settle(false));
+  accountingRows().then((rows) => {
+    const score = estimatePerMb(rows, 0);
+    const stallSeconds = stallMs / 1000;
+    showFetch(rows);
+    liveLog.push({
+      session: sessionEl.value,
+      policy: policyEl.value,
+      trace: traceEl.value,
+      perMb: status === "ended" ? score.perMb : null,
+      downloaded: score.downloaded,
+      mean: status === "ended" ? score.mean : null,
+      ssim: status === "ended" ? score.ssim : null,
+      stallSeconds: status === "ended" ? stallSeconds : null,
+      ttffMs: status === "ended" ? (ttff == null ? null : Math.round(ttff)) : null,
+      done: status === "ended",
+    });
+    if (status === "ended") paintLive(rows, score.downloaded, score.playedSeconds);
+    if (!shapedOrigin) {
+      settle(false);
+      return;
+    }
+    fetch("/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((response) => settle(response.ok)).catch(() => settle(false));
+  }).catch(() => settle(false));
 }
 
 function playbackDuration() {
@@ -699,6 +757,7 @@ async function startRun() {
   stallMs = 0;
   ttff = null;
   fragments = [];
+  fetchedBytes.clear();
   samples = [];
   appliedHorizon = 0;
   window.__runStatus = "running";
@@ -792,6 +851,13 @@ async function startRun() {
   return done;
 }
 
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data || {};
+    if (data.type === "fetched" && data.url) fetchedBytes.set(data.url, data.bytes || 0);
+  });
+}
+
 bindPlayback();
 
 async function loadResults() {
@@ -831,7 +897,19 @@ async function loadResults() {
   resultsEl.appendChild(table);
 }
 
+async function detectOrigin() {
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    if (!response.ok) return false;
+    const body = await response.json();
+    return body && body.origin === "tg0903442";
+  } catch {
+    return false;
+  }
+}
+
 async function boot() {
+  shapedOrigin = await detectOrigin();
   const response = await fetch("/content.json");
   if (!response.ok) throw new Error("title");
   try {
@@ -879,6 +957,9 @@ async function boot() {
     const scrub = document.querySelector("#scrub");
     if (hero) hero.textContent = "—";
     if (gain) gain.textContent = "";
+    [bytesEl, wastedEl, horizonEl, confidenceEl, stallEl, ttffEl, rebufferEl, switchesEl, avgBitrateEl, ruleEl]
+      .forEach((el) => { if (el) el.textContent = "—"; });
+    renderGrid([]);
     if (scrub) {
       scrub.value = "0";
       scrub.disabled = true;
