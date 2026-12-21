@@ -61,13 +61,45 @@ def capture(cmd: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def download(url: str, dest: Path) -> None:
-    if dest.exists() and dest.stat().st_size > 0:
+    """Download url to dest. A short file is resumed. A stalled read is retried."""
+    expected = 0
+    try:
+        probe = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(probe, timeout=60) as response:
+            expected = int(response.headers.get("Content-Length") or 0)
+    except Exception:
+        expected = 0
+    if dest.exists() and expected and dest.stat().st_size == expected:
         print(f"have {dest.name}")
         return
-    print(f"get {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=120) as response, dest.open("wb") as out:
-        shutil.copyfileobj(response, out)
+    if dest.exists() and not expected and dest.stat().st_size > 0:
+        print(f"have {dest.name}")
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    last_error: Exception | None = None
+    for attempt in range(1, 5):
+        have = dest.stat().st_size if dest.exists() else 0
+        if expected and have > expected:
+            dest.unlink()
+            have = 0
+        headers = {"User-Agent": "Mozilla/5.0"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        print(f"get {url} attempt {attempt} from byte {have}", flush=True)
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=180) as response, dest.open("ab" if have else "wb") as out:
+                if have and response.status != 206:
+                    out.seek(0)
+                    out.truncate()
+                shutil.copyfileobj(response, out, length=1024 * 1024)
+            if not expected or dest.stat().st_size == expected:
+                return
+            last_error = OSError(f"short file {dest.stat().st_size} of {expected}")
+        except Exception as exc:
+            last_error = exc
+            print(f"download stalled {dest.name}: {exc}", flush=True)
+    raise RuntimeError(f"download failed for {url}: {last_error}")
 
 
 def detect_crop(path: Path) -> str | None:

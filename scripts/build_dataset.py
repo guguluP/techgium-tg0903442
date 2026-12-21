@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -245,6 +247,7 @@ def label_clip(clip: str, mezz: Path, max_segments: int | None) -> list[dict]:
 def main() -> None:
     limit = arg_value("--limit", None)
     max_segments = arg_value("--max-segments", None)
+    reserve = int(arg_value("--reserve-gb", 3) * 1_000_000_000)
     chosen = SOURCES[:limit] if limit else SOURCES
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "sources.json").write_text(json.dumps({
@@ -280,22 +283,61 @@ def main() -> None:
         raw = WORK / Path(source["url"]).name
         mezz = WORK / source["clip"] / "mezz.mp4"
         mezz.parent.mkdir(parents=True, exist_ok=True)
+        if not fits(source, raw, reserve):
+            continue
         print("download", source["clip"], flush=True)
-        prepare.download(source["url"], raw)
-        normalise(raw, mezz)
-        clip_rows = label_clip(source["clip"], mezz, max_segments)
+        try:
+            prepare.download(source["url"], raw)
+            normalise(raw, mezz)
+            clip_rows = label_clip(source["clip"], mezz, max_segments)
+        except Exception as exc:
+            print(f"failed {source['clip']}: {exc}", flush=True)
+            continue
         all_rows.extend(clip_rows)
         fields = ["clip", "segment", "start", "crfBytes", "class", "vmaf_r0", "vmaf_r1", "vmaf_r2", "vmaf_r3"]
         with dest.open("w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields)
             writer.writeheader()
             writer.writerows(all_rows)
-        # Ladder bytes are only needed while labelling.
-        ladder = WORK / source["clip"] / "ladder"
-        if ladder.exists():
-            import shutil
-            shutil.rmtree(ladder)
+        release_clip(source, raw)
+        print(f"kept {source['clip']}, free {free_bytes() / 1e9:.1f} GB", flush=True)
     print(f"wrote {len(all_rows)} rows to {dest}")
+
+
+def free_bytes() -> int:
+    return shutil.disk_usage(ROOT).free
+
+
+def remote_size(url: str) -> int:
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return int(response.headers.get("Content-Length") or 0)
+
+
+def fits(source: dict, raw: Path, reserve: int) -> bool:
+    try:
+        needed = raw.stat().st_size if raw.exists() else remote_size(source["url"])
+    except Exception as exc:
+        print(f"size check failed for {source['clip']}: {exc}; trying the download", flush=True)
+        return True
+    free = free_bytes()
+    if needed and free - needed < reserve:
+        print(
+            f"skip {source['clip']}: {needed / 1e9:.1f} GB download would leave under {reserve / 1e9:.1f} GB free",
+            flush=True,
+        )
+        return False
+    return True
+
+
+def release_clip(source: dict, raw: Path) -> None:
+    """Drop the uncompressed source, the CRF probe, and the ladder. The CSV rows remain."""
+    clip_dir = WORK / source["clip"]
+    for path in (raw, clip_dir / "crf", clip_dir / "ladder"):
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
 
 
 if __name__ == "__main__":

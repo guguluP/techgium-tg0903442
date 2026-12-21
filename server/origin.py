@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -16,7 +17,9 @@ WEB = ROOT / "web"
 MEDIA = ROOT / "public" / "media"
 RUNS = ROOT / "runs"
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = int(os.environ.get("ORIGIN_PORT", "8765"))
+MAX_BODY = 1_000_000
+MAX_SHAPERS = 64
 
 RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 CHUNK_NAME = re.compile(r"chunk-(.+)-(\d+)\.m4s$")
@@ -97,15 +100,43 @@ class Shaper:
 
 def shaper_for(run_id: str) -> Shaper:
     with SHAPERS_LOCK:
-        shaper = SHAPERS.get(run_id)
+        shaper = SHAPERS.pop(run_id, None)
         if shaper is None:
             shaper = Shaper(RUN_TRACES.get(run_id, "recorded"))
-            SHAPERS[run_id] = shaper
+        SHAPERS[run_id] = shaper
+        while len(SHAPERS) > MAX_SHAPERS:
+            SHAPERS.pop(next(iter(SHAPERS)))
         return shaper
+
+
+def session_stamp(run_id: str) -> float:
+    """Clock for the byte log. A bypassed response never calls pace(), so start it here."""
+    shaper = shaper_for(run_id)
+    with shaper.lock:
+        now = time.perf_counter()
+        if shaper.t0 is None:
+            shaper.t0 = now
+            shaper.next_free = now
+        return now - shaper.t0
+
+
+STAMPED_LOG = re.compile(r".*-\d{10,}-bytes\.jsonl$")
+
+
+def prune_run_logs() -> None:
+    stamped = sorted(
+        (path for path in RUNS.glob("*-bytes.jsonl") if STAMPED_LOG.fullmatch(path.name)),
+        key=lambda path: path.stat().st_mtime,
+    )
+    for path in stamped[:-MAX_SHAPERS]:
+        path.unlink(missing_ok=True)
+        player = path.with_name(path.name.replace("-bytes.jsonl", "-player.json"))
+        player.unlink(missing_ok=True)
 
 
 def append_byte_log(run_id: str, record: dict) -> None:
     RUNS.mkdir(parents=True, exist_ok=True)
+    prune_run_logs()
     path = RUNS / f"{run_id}-bytes.jsonl"
     with path.open("a") as handle:
         handle.write(json.dumps(record) + "\n")
@@ -131,7 +162,11 @@ def content_type(path: Path) -> str:
         ".m4s": "video/iso.segment",
         ".mp4": "video/mp4",
         ".txt": "text/plain; charset=utf-8",
-    }.get(path.suffix, "application/octet-stream")
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".svg": "image/svg+xml",
+        ".css": "text/css; charset=utf-8",
+    }.get(path.suffix.lower(), "application/octet-stream")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -161,9 +196,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _read_json(self) -> dict:
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("length") from exc
+        if length < 0 or length > MAX_BODY:
+            raise ValueError("length")
         raw = self.rfile.read(length) if length else b"{}"
-        return json.loads(raw.decode("utf-8"))
+        payload = json.loads(raw.decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("object")
+        return payload
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
@@ -173,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             payload = self._read_json()
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
             self._send(400, b"bad json", "text/plain")
             return
         run_id = str(payload.get("runId", ""))
@@ -209,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health":
-            self._send(200, b'{"ok":true}', "application/json")
+            self._send(200, b'{"ok":true,"origin":"tg0903442"}', "application/json")
             return
 
         bytes_match = re.fullmatch(r"/api/runs/([A-Za-z0-9_-]+)/bytes", path)
@@ -271,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
                 append_byte_log(
                     run_id,
                     {
-                        "t": round(shaper_for(run_id).session_time(), 3),
+                        "t": round(session_stamp(run_id), 3),
                         "file": name,
                         "bytes": written,
                         "kind": kind,

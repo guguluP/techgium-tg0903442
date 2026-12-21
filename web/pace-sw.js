@@ -54,6 +54,10 @@ async function pace(request) {
   const response = await fetch(upstream);
   if (!response.ok) return response;
   const payload = await response.arrayBuffer();
+  const clients = await self.clients.matchAll({ includeUncontrolled: true });
+  clients.forEach((client) => {
+    client.postMessage({ type: "fetched", url: request.url, bytes: payload.byteLength });
+  });
   const readyAt = reserve(payload.byteLength);
   const wait = readyAt - performance.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Hybrid predictive prefetch and content-aware bit allocation. TECHgium TG0903442.",
   "scripts": {
-    "prepare": "python3 scripts/prepare.py",
+    "rebuild": "python3 scripts/prepare.py",
     "start": "python3 server/origin.py",
     "ab": "node scripts/run_ab.js",
     "score": "python3 scripts/score.py",

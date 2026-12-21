@@ -207,7 +207,7 @@
       // never earns an expensive rung, however good the throughput looks.
       pos = Math.min(pos, 1, reps.length - 1);
       rule = "low-watch-probability";
-    } else if (state.kind === "ml" && seg && seg.predVmaf) {
+    } else if (state.kind === "ml" && seg && seg.predVmaf && !(state.content.complexityModel && state.content.complexityModel.version === "proof-1")) {
       const preds = seg.predVmaf;
       const target = mlTargets()[state.mode] ?? ML_TARGETS.balanced;
       const predicted = (index) => Number(preds[String(index)] ?? preds[String(reps[index].quality)]);

@@ -17,6 +17,8 @@ Preference modes (Quality / Balanced / Data saver) move the simple-scene cap, co
 
 Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode, re-scored after the throughput cap. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched. One run per cell.
 
+The skip/baseline cell below is that recorded lab pass. A later replay of the same player downloaded more on skip/baseline: about 6.35 MB as the page counted completed fragments, 6.99 MB in the origin log (the seek aborts a segment the service worker has already fetched), and about 14.08 VMAF/MB on the page. The hosted copy of one replay showed about 5.23 MB and 16.52 VMAF/MB. The **+16.4%** figure compares joint with the older 4.95 MB baseline, so it is not a claim about those later replays. Hosted and local runs of one commit can also diverge because Vercel adds real network delay under the same service-worker trace.
+
 | Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 1.92 s | 116 ms |
@@ -46,7 +48,7 @@ Content-aware allocation is the main contributor; adaptive prefetch adds a small
 The demo needs only Python 3.9+ and a browser — no pip packages (`requirements.txt` documents this). For A/B recording and scoring, install everything and verify:
 
 ```bash
-npm ci                            # dashjs + puppeteer-core (Node.js 18+)
+npm ci                            # dashjs + puppeteer-core (Node.js 18+). Does not rebuild media.
 python3 scripts/check_deps.py     # checks Python, Node, npm packages,
                                   # Chrome/Chromium and ffmpeg libx264/libvmaf
 ```
@@ -84,11 +86,13 @@ Scoring needs the reference mezzanine and an ffmpeg built with libvmaf. The mezz
 python3 scripts/prepare.py
 ```
 
-That re-downloads the source clips and re-encodes, so do not run it over a demo copy you are about to present — the committed ladder and `runs/summary.json` are the evaluated artefacts. If `models/complexity_vmaf.joblib` is present, `prepare.py` also writes `predVmaf` on each segment and keeps `segmentScores` and `watchPrior`. Without the model file it leaves the CRF class rules in place.
+`npm run rebuild` is the same command. It is not an install hook: a script named `prepare` would run on `npm ci` and overwrite `public/media`. Re-running it re-downloads the source clips and re-encodes, so do not run it over a demo copy you are about to present — the committed ladder and `runs/summary.json` are the evaluated artefacts. If `models/complexity_vmaf.joblib` is present, `prepare.py` also writes `predVmaf` on each segment and keeps `segmentScores` and `watchPrior`. Without the model file it leaves the CRF class rules in place.
 
 ## Module 2 ML scene complexity
 
 The browser does not run a model. Offline scripts predict each segment's VMAF at the four rungs, and the `ml` policy fetches the lowest rung whose prediction meets the mode target (balanced 85, quality 90, saver 75 until those last two are tuned on validation clips). Bandwidth and buffer caps, Module 1, and the class-rule fallback stay as they are.
+
+`models/complexity_vmaf.joblib` is a random forest trained on 21 public 720p SDR clips and 122 two-second segments. Clip-wise, it chose the rung at a VMAF target of 85 correctly 55 percent of the time, against 38 percent for the CRF-class rule and 38 percent for a size-only model. Mean shortfall when it chose too low a rung was 15.0 VMAF, against 16.1 and 16.0. That is enough for the trainer to keep it, so `complexityModel.version` is `1` and the ML policy uses `predVmaf`. On the held-out demo the complex segments are still predicted a few points high at 1.6 Mbps, so a balanced target of 85 can land below the measured score. HDR, Dolby Vision, and 4K were not labelled. The four-segment proof is no longer the file the player reads.
 
 ```bash
 python3 -m venv .venv-ml && . .venv-ml/bin/activate
