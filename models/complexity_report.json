@@ -1,0 +1,134 @@
+{
+  "folds": 5,
+  "clips": [
+    "FourPeople",
+    "Johnny",
+    "KristenAndSara",
+    "blue_sky",
+    "ducks_take_off",
+    "in_to_tree",
+    "mobcal",
+    "old_town_cross",
+    "park_joy",
+    "parkrun",
+    "pedestrian_area",
+    "riverbed",
+    "rush_hour",
+    "shields",
+    "station2",
+    "stockholm",
+    "sunflower",
+    "tractor",
+    "vidyo1",
+    "vidyo3",
+    "vidyo4"
+  ],
+  "target": 85,
+  "models": {
+    "baseline_crf_class": {
+      "rungAccuracy": 0.37891415830546266,
+      "meanVmafShortfall": 16.069200000000002,
+      "meanExtraRungs": 1.536783988957902,
+      "mae": 16.948813645261545
+    },
+    "baseline_crf_bytes": {
+      "rungAccuracy": 0.38443701226309923,
+      "meanVmafShortfall": 16.04762626262626,
+      "meanExtraRungs": 1.2619607843137255,
+      "mae": 11.839340108890601,
+      "perRung": {
+        "r0": {
+          "mae": 15.981261707635397,
+          "rmse": 18.604931841306374
+        },
+        "r1": {
+          "mae": 13.832474076460382,
+          "rmse": 17.55301191584505
+        },
+        "r2": {
+          "mae": 9.983500063571237,
+          "rmse": 13.597921904026819
+        },
+        "r3": {
+          "mae": 7.560124587895385,
+          "rmse": 10.827762079283067
+        }
+      }
+    },
+    "random_forest": {
+      "rungAccuracy": 0.5470590858416945,
+      "meanVmafShortfall": 15.004227272727272,
+      "meanExtraRungs": 1.1066666666666667,
+      "mae": 10.202621294686637,
+      "perRung": {
+        "r0": {
+          "mae": 12.231079405426176,
+          "rmse": 14.875416896806911
+        },
+        "r1": {
+          "mae": 12.370317444362868,
+          "rmse": 15.597408302923393
+        },
+        "r2": {
+          "mae": 8.895395865188949,
+          "rmse": 11.981350104285744
+        },
+        "r3": {
+          "mae": 7.313692463768544,
+          "rmse": 10.271892844315083
+        }
+      }
+    },
+    "hist_gradient_boosting": {
+      "rungAccuracy": 0.5043634336677816,
+      "meanVmafShortfall": 12.183733333333333,
+      "meanExtraRungs": 1.0910714285714285,
+      "mae": 11.14209298452498,
+      "perRung": {
+        "r0": {
+          "mae": 13.442224271888374,
+          "rmse": 16.213942967616884
+        },
+        "r1": {
+          "mae": 12.874802497584971,
+          "rmse": 16.38108189730429
+        },
+        "r2": {
+          "mae": 9.976457439248085,
+          "rmse": 13.909690511609956
+        },
+        "r3": {
+          "mae": 8.27488772937849,
+          "rmse": 12.173631627923296
+        }
+      }
+    },
+    "gradient_boosting": {
+      "rungAccuracy": 0.5073991081382385,
+      "meanVmafShortfall": 13.786175757575759,
+      "meanExtraRungs": 1.1622222222222223,
+      "mae": 10.776808645260795,
+      "perRung": {
+        "r0": {
+          "mae": 12.171413430248174,
+          "rmse": 14.800239586321041
+        },
+        "r1": {
+          "mae": 12.548564344799912,
+          "rmse": 15.64775714744026
+        },
+        "r2": {
+          "mae": 10.201547865379002,
+          "rmse": 13.563319144479
+        },
+        "r3": {
+          "mae": 8.185708940616092,
+          "rmse": 11.559792203040768
+        }
+      }
+    }
+  },
+  "adopted": "random_forest",
+  "decision": "adopt random_forest",
+  "demoPredictions": "models/demo_predictions.json"
+}

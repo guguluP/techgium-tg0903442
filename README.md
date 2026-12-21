@@ -92,7 +92,7 @@ python3 scripts/prepare.py
 
 The browser does not run a model. Offline scripts predict each segment's VMAF at the four rungs, and the `ml` policy fetches the lowest rung whose prediction meets the mode target (balanced 85, quality 90, saver 75 until those last two are tuned on validation clips). Bandwidth and buffer caps, Module 1, and the class-rule fallback stay as they are.
 
-The file in `models/complexity_vmaf.joblib` is the four-segment proof fit. It predicted about 88 VMAF at 0.9 Mbps for every demo segment, while the measured scores on the complex segments are about 61–66. `complexityModel.version` is `proof-1`, and the player ignores those predictions and uses the class rules. A later model is used only when training beats both baselines and the version is no longer `proof-1`.
+`models/complexity_vmaf.joblib` is a random forest trained on 21 public 720p SDR clips and 122 two-second segments. Clip-wise, it chose the rung at a VMAF target of 85 correctly 55 percent of the time, against 38 percent for the CRF-class rule and 38 percent for a size-only model. Mean shortfall when it chose too low a rung was 15.0 VMAF, against 16.1 and 16.0. That is enough for the trainer to keep it, so `complexityModel.version` is `1` and the ML policy uses `predVmaf`. On the held-out demo the complex segments are still predicted a few points high at 1.6 Mbps, so a balanced target of 85 can land below the measured score. HDR, Dolby Vision, and 4K were not labelled. The four-segment proof is no longer the file the player reads.
 
 ```bash
 python3 -m venv .venv-ml && . .venv-ml/bin/activate

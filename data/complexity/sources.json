@@ -1,0 +1,158 @@
+{
+  "sources": [
+    {
+      "clip": "FourPeople",
+      "url": "https://media.xiph.org/video/derf/y4m/FourPeople_1280x720_60.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "Johnny",
+      "url": "https://media.xiph.org/video/derf/y4m/Johnny_1280x720_60.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "KristenAndSara",
+      "url": "https://media.xiph.org/video/derf/y4m/KristenAndSara_1280x720_60.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "vidyo1",
+      "url": "https://media.xiph.org/video/derf/y4m/vidyo1_720p_60fps.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "vidyo3",
+      "url": "https://media.xiph.org/video/derf/y4m/vidyo3_720p_60fps.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "vidyo4",
+      "url": "https://media.xiph.org/video/derf/y4m/vidyo4_720p_60fps.y4m",
+      "licence": "Xiph derf, marked public domain",
+      "native": "1280x720"
+    },
+    {
+      "clip": "mobcal",
+      "url": "https://media.xiph.org/video/derf/y4m/720p50_mobcal_ter.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "parkrun",
+      "url": "https://media.xiph.org/video/derf/y4m/720p50_parkrun_ter.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "shields",
+      "url": "https://media.xiph.org/video/derf/y4m/720p50_shields_ter.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "stockholm",
+      "url": "https://media.xiph.org/video/derf/y4m/720p5994_stockholm_ter.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "ducks_take_off",
+      "url": "https://media.xiph.org/video/derf/y4m/ducks_take_off_420_720p50.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "in_to_tree",
+      "url": "https://media.xiph.org/video/derf/y4m/in_to_tree_420_720p50.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "old_town_cross",
+      "url": "https://media.xiph.org/video/derf/y4m/old_town_cross_420_720p50.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "park_joy",
+      "url": "https://media.xiph.org/video/derf/y4m/park_joy_420_720p50.y4m",
+      "licence": "SVT: free to distribute; use limited to developing, testing and presenting technology standards",
+      "native": "1280x720"
+    },
+    {
+      "clip": "blue_sky",
+      "url": "https://media.xiph.org/video/derf/y4m/blue_sky_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "pedestrian_area",
+      "url": "https://media.xiph.org/video/derf/y4m/pedestrian_area_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "riverbed",
+      "url": "https://media.xiph.org/video/derf/y4m/riverbed_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "rush_hour",
+      "url": "https://media.xiph.org/video/derf/y4m/rush_hour_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "station2",
+      "url": "https://media.xiph.org/video/derf/y4m/station2_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "sunflower",
+      "url": "https://media.xiph.org/video/derf/y4m/sunflower_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    },
+    {
+      "clip": "tractor",
+      "url": "https://media.xiph.org/video/derf/y4m/tractor_1080p25.y4m",
+      "licence": "TUM readme: no restrictions",
+      "native": "1920x1080"
+    }
+  ],
+  "selected": [
+    "FourPeople",
+    "Johnny",
+    "KristenAndSara",
+    "vidyo1",
+    "vidyo3",
+    "vidyo4",
+    "mobcal",
+    "parkrun",
+    "shields",
+    "stockholm",
+    "ducks_take_off",
+    "in_to_tree",
+    "old_town_cross",
+    "park_joy",
+    "blue_sky",
+    "pedestrian_area",
+    "riverbed",
+    "rush_hour",
+    "station2",
+    "sunflower",
+    "tractor"
+  ],
+  "excluded": [
+    "Twitch clips, dinner, factory and life (copyright)",
+    "Netflix Chimera and El Fuente (CC BY-NC-ND; downscaling is a derivative)",
+    "Akiyo, Jellyfish and Sintel (demo title, held out of training)"
+  ]
+}
