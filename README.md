@@ -15,16 +15,27 @@ Preference modes (Quality / Balanced / Data saver) move the simple-scene cap, co
 
 ## Results
 
-Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched and a segment the seek aborts after the service worker has fetched it. One fresh run per cell, scored with libvmaf against `work/mezzanine.mp4`. The byte totals are the origin log. Hosted runs can still differ because Vercel adds real network delay under the same service-worker trace.
+Same 24-second title, same recorded trace (10 Mbps for 0.9 s, then 2 Mbps), auto profile and balanced mode. Baseline is dash.js default ABR. Primary metric: full-frame VMAF on frames actually played, divided by every media and init byte, including prefetch nobody watched and a segment the seek aborts after the service worker has fetched it. Byte totals are the origin log. Five repeats of each cell are in `runs/repeat-summary.json`. The means below match those repeats. Spread is the population standard deviation.
 
-| Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | Stall | TTFF |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 2.00 s | 85 ms |
-| Linear | Joint policy | 4.63 MB | 85.92 | 0.9840 | **18.54 (+42.7%)** | **0.27 s** | 115 ms |
-| Skip to hard scene | Default ABR | 6.99 MB | 89.53 | 0.9864 | 12.81 | 6.59 s | 103 ms |
-| Skip to hard scene | Joint policy | 4.46 MB | 83.04 | 0.9801 | **18.61 (+45.3%)** | **5.63 s** | 120 ms |
+| Session | Policy | VMAF | Stall | Bytes |
+|---|---|---:|---:|---:|
+| Linear | Default ABR | 90.81 ± 0.01 | 1.94 ± 0.02 s | 6.99 ± 0.00 MB |
+| Linear | Joint | 85.92 ± 0.00 | 0.26 ± 0.00 s | 4.63 ± 0.00 MB |
+| Skip | Default ABR | 89.53 ± 0.00 | 6.59 ± 0.01 s | 6.99 ± 0.00 MB |
+| Skip | Joint | 82.99 ± 0.00 | 5.61 ± 0.03 s | 4.46 ± 0.00 MB |
 
-On the linear session the joint policy uses about 34% fewer bytes and stalls less. On the skip session it uses about 36% fewer bytes and leads on VMAF per MB. The older skip/baseline cell was 4.95 MB and 15.98 VMAF/MB because it did not count `chunk-3-00004.m4s`, which the seek aborted after the worker had downloaded it. This table counts that segment (6.99 MB in both the origin log and `score.py`). The ablation table below is an earlier pass and was not re-run.
+On this build the stall comparison is stable. Skip baseline does not wander between 5.31 s and 6.59 s from run to run. That older 5.31 s figure was a different pass of the player. Joint stall stays near 5.6 s, which is lower than this baseline and still a long stall in a 24 s clip. QoE below is the harsher reading.
+
+One of those runs, scored in full, is the detail table. Hosted runs can still differ because Vercel adds real network delay under the same service-worker trace.
+
+| Session | Policy | Downloaded | Mean VMAF | SSIM | VMAF / MB | QoE | Stall | TTFF |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Linear | Default ABR | 6.99 MB | 90.79 | 0.9883 | 12.99 | 88.7 | 2.00 s | 85 ms |
+| Linear | Joint policy | 4.63 MB | 85.92 | 0.9840 | **18.54 (+42.7%)** | 85.6 | **0.27 s** | 115 ms |
+| Skip to hard scene | Default ABR | 6.99 MB | 89.53 | 0.9864 | 12.81 | 81.0 | 6.59 s | 103 ms |
+| Skip to hard scene | Joint policy | 4.46 MB | 83.04 | 0.9801 | **18.61 (+45.3%)** | 75.8 | **5.63 s** | 120 ms |
+
+On the linear session the joint policy uses about 34% fewer bytes and stalls less. On the skip session it uses about 36% fewer bytes and leads on VMAF per MB. The older skip/baseline cell was 4.95 MB and 15.98 VMAF/MB because it did not count `chunk-3-00004.m4s`, which the seek aborted after the worker had downloaded it. This table counts that segment (6.99 MB in both the origin log and `score.py`). The ablation cells below were re-recorded with this trace and this byte accounting, except skip / prefetch-only, which Chrome closed before the run finished. That cell is omitted rather than filled from the old pass.
 
 ML target VMAF is a separate measurement, not a replacement for the joint headline. The same trace and mode, one run each:
 
@@ -33,22 +44,40 @@ ML target VMAF is a separate measurement, not a replacement for the joint headli
 | Linear | ML target VMAF | 3.89 MB | 84.81 | 0.9831 | 21.82 | 0 s | 117 ms |
 | Skip to hard scene | ML target VMAF | 4.29 MB | 82.59 | 0.9796 | 19.26 | 4.95 s | 113 ms |
 
-The higher VMAF per MB comes with played segments whose measured score is under the balanced target of 85. On the linear ML run those are segments 5, 7, 8, 9, 10, and 11 (measured 82.2, 81.1, 81.7, 77.9, 84.5, and 84.8). On the skip ML run they are segments 7 and 8 (81.1 and 81.7). The buffer cap, and predictions that sit a few points above the measured score, are what put those rungs on screen.
+That ML table is one playback of the earlier random forest, before the safety margin. It is not the headline. Six of the twelve linear segments measured under 85 (82.2, 81.1, 81.7, 77.9, 84.5, 84.8). The trainer now keeps the model with the smaller shortfall, which is hist gradient boosting (shortfall 12.2 against the forest's 15.0, rung accuracy 0.50 against 0.55). A 75th-percentile out-of-fold over-prediction of 8.46 VMAF is subtracted before the threshold. The policy stays labelled experimental. Mean played VMAF on that older linear run was 84.8, under the target.
+
+A combined score sits next to the ratio: QoE = mean VMAF − 25 × (stall seconds / played seconds). On the single runs above it is 88.7 for linear baseline, 85.6 for linear joint, 81.0 for skip baseline and 75.8 for skip joint. The skip joint still gives up about 6.5 VMAF, and a 5 to 6 second stall in a 24 second clip remains a visible weakness. The ratio does not hide that.
+
+## Equal VMAF
+
+Forcing one rung for the whole title, using the precomputed segment scores and the real file sizes:
+
+| Choice | Mean VMAF | Downloaded |
+|---|---:|---:|
+| Always 0.4 Mbps | 56.69 | 1.26 MB |
+| Always 0.9 Mbps | 78.94 | 2.78 MB |
+| Always 1.6 Mbps | 88.62 | 4.93 MB |
+| Always 2.4 Mbps | 92.80 | 7.36 MB |
+
+At the joint run's measured VMAF, that curve would use 4.33 MB on the linear session and 3.69 MB on the skip session. The joint run used 4.63 MB and 4.46 MB. So at equal VMAF the joint policy does not save bytes against a fixed rung. It saves bytes against default ABR by landing at a lower VMAF (about 5 points linear, about 6.5 points skip).
+
+Across every rung, mean VMAF and the 10th percentile are 88.2 / 69.0 for simple segments, 81.3 / 48.5 for medium, and 66.5 / 26.7 for complex. The complex tail is the part a mean hides.
+
+Media licences are in `CREDITS.md`. The code licence is `LICENSE`. Fresh viewers were not recruited. The inverted profile in the page is a deliberately wrong prior for that test, not a learned model. Extra titles and hls.js are not in this tree. BOLA-only and throughput-only are selectable policies. The stable, constrained and degrading traces are on the trace menu.
 
 Ablation runs (same scripted profile, auto/balanced, single fresh run per cell, scored with libvmaf against the rebuilt mezzanine) isolate each module:
 
 | Session | Policy | Downloaded | VMAF | VMAF/MB | Stall |
 |---|---|---:|---:|---:|---:|
-| Linear | Default ABR | 5.57 MB | 86.78 | 15.58 | 1.10 s |
-| Linear | Prefetch only | 5.45 MB | 86.99 | 15.96 | 0.45 s |
-| Linear | Content-aware only | 4.48 MB | 87.43 | 19.51 | 0 s |
-| Linear | **Joint** | **4.15 MB** | 86.41 | **20.82** | **0 s** |
-| Skip | Default ABR | 4.40 MB | 88.92 | 20.19 | 3.27 s |
-| Skip | Prefetch only | 3.90 MB | 85.71 | 21.99 | 2.47 s |
-| Skip | Content-aware only | 3.58 MB | 83.34 | 23.26 | 0.33 s |
-| Skip | **Joint** | **3.33 MB** | 81.54 | **24.50** | 1.01 s |
+| Linear | Default ABR | 6.99 MB | 90.79 | 12.99 | 2.00 s |
+| Linear | Prefetch only | 6.99 MB | 90.81 | 12.99 | 3.55 s |
+| Linear | Content-aware only | 4.87 MB | 87.10 | 17.90 | 0 s |
+| Linear | Joint | 4.63 MB | 85.92 | 18.54 | 0.27 s |
+| Skip | Default ABR | 6.99 MB | 89.53 | 12.81 | 6.59 s |
+| Skip | Content-aware only | 4.87 MB | 85.61 | 17.60 | 0.01 s |
+| Skip | Joint | 4.46 MB | 83.04 | 18.61 | 5.63 s |
 
-Content-aware allocation is the main contributor; adaptive prefetch adds a smaller gain (larger in the skip session); the joint policy is best on VMAF/MB in both sessions.
+Content-aware allocation still does most of the byte reduction. Prefetch alone matched default ABR on bytes and stalled longer. Joint's extra VMAF/MB on the skip session comes with the 5.6 s stall. BOLA-only and throughput-only are in the policy menu and were not part of this table. The stable, constrained and degrading traces are in the trace menu and were not given their own five-run table. There is still one demo title. hls.js was not added. Ten to twenty new viewers were not collected. The inverted profile is the wrong-prior control, not a learned watch model.
 
 ## Install dependencies
 

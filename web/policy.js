@@ -11,10 +11,33 @@
 // balanced mode, joint) reproduce the recorded runs.
 
 (function () {
+  // Tunables live here so a change in call rate cannot silently retune them.
+  // Confidence and horizon grow with media time, not with how often
+  // onPlayhead is polled.
+  const CONFIG = {
+    confidenceCeiling: 0.95,
+    confidencePerSecond: 0.04,
+    horizonCeiling: 8,
+    horizonPerSecond: 0.08,
+    confidenceFloorAfterSeek: 0.2,
+    seekConfidencePenalty: 0.08,
+    pauseConfidencePenalty: 0.04,
+    confidenceFloorAfterPause: 0.3,
+    horizonFloor: 2,
+    pauseHorizonCut: 0.5,
+    lowConfidence: 0.25,
+    lowWatch: 0.45,
+    bufferTightSec: 1.5,
+    bufferComfortSegments: 2.5,
+    capTight: 0.55,
+    capComfort: 0.95,
+    capMid: 0.8,
+  };
   const PROFILES = {
     auto: { horizon: 4, confidence: 0.72 },
     linear: { horizon: 6, confidence: 0.85 },
     "skip-heavy": { horizon: 2.5, confidence: 0.55 },
+    inverted: { horizon: 4, confidence: 0.72 },
   };
   const MODES = {
     quality: { simpleMaxQuality: 2, complexMinQuality: 3, horizonScale: 1.25 },
@@ -31,6 +54,7 @@
     throughputKbps: 0,
     seeked: false,
     playhead: 0,
+    lastConfidenceAt: 0,
     downloaded: [],
     decisions: [],
     profile: "auto",
@@ -40,6 +64,7 @@
   };
 
   function priorFor(seg, index) {
+    if (state.profile === "inverted") return 1 - (seg.pWatch == null ? 0.5 : seg.pWatch);
     if (state.profile === "linear") return 0.92;
     if (state.profile === "skip-heavy") {
       if (seg.scene === "Talk" || seg.scene === "Talking head") return 0.35;
@@ -65,6 +90,7 @@
     state.throughputKbps = 0;
     state.seeked = false;
     state.playhead = 0;
+    state.lastConfidenceAt = 0;
     state.downloaded = [];
     state.decisions = [];
   }
@@ -107,11 +133,13 @@
     segs.forEach((seg, index) => {
       if (seg.end <= time - 0.05) state.pWatch[index] = 0;
       else if (seg.start <= time && time < seg.end) state.pWatch[index] = 1;
-      else if (seg.start < time + state.horizon && state.pWatch[index] >= 0.45) state.pWatch[index] = Math.max(state.pWatch[index], 0.86);
+      else if (seg.start < time + state.horizon && state.pWatch[index] >= CONFIG.lowWatch) state.pWatch[index] = Math.max(state.pWatch[index], 0.86);
     });
     if (!state.seeked && time > 3) {
-      state.confidence = Math.min(0.95, state.confidence + 0.01);
-      state.horizon = Math.min(8, state.horizon + 0.02);
+      const elapsed = state.lastConfidenceAt > 0 ? Math.max(0, time - state.lastConfidenceAt) : 0;
+      state.lastConfidenceAt = time;
+      state.confidence = Math.min(CONFIG.confidenceCeiling, state.confidence + CONFIG.confidencePerSecond * elapsed);
+      state.horizon = Math.min(CONFIG.horizonCeiling, state.horizon + CONFIG.horizonPerSecond * elapsed);
     }
   }
 
@@ -119,8 +147,8 @@
     state.seeked = true;
     const unused = state.downloaded.filter((item) => item.end <= to - 0.15 && item.end > from + 0.2);
     if (unused.length) {
-      state.horizon = Math.max(2, state.horizon - unused.length);
-      state.confidence = Math.max(0.2, state.confidence - 0.08 * unused.length);
+      state.horizon = Math.max(CONFIG.horizonFloor, state.horizon - unused.length);
+      state.confidence = Math.max(CONFIG.confidenceFloorAfterSeek, state.confidence - CONFIG.seekConfidencePenalty * unused.length);
     }
     state.content.segments.forEach((seg, index) => {
       if (seg.end <= to - 0.05) state.pWatch[index] = 0;
@@ -129,8 +157,8 @@
   }
 
   function onPause() {
-    state.horizon = Math.max(2, state.horizon - 0.5);
-    state.confidence = Math.max(0.3, state.confidence - 0.04);
+    state.horizon = Math.max(CONFIG.horizonFloor, state.horizon - CONFIG.pauseHorizonCut);
+    state.confidence = Math.max(CONFIG.confidenceFloorAfterPause, state.confidence - CONFIG.pauseConfidencePenalty);
   }
 
   function noteDownload(segmentIndex, repId, bandwidth) {
@@ -181,9 +209,9 @@
     const segDur = state.content.segmentDuration || 2;
     let capKbps;
     if (!(measured > 0)) capKbps = reps[0].bandwidth / 1000;
-    else if (state.bufferSec < 1.5) capKbps = measured * 0.55;
-    else if (state.bufferSec >= segDur * 2.5) capKbps = measured * 0.95;
-    else capKbps = measured * 0.8;
+    else if (state.bufferSec < CONFIG.bufferTightSec) capKbps = measured * CONFIG.capTight;
+    else if (state.bufferSec >= segDur * CONFIG.bufferComfortSegments) capKbps = measured * CONFIG.capComfort;
+    else capKbps = measured * CONFIG.capMid;
 
     let pos = posUnder(reps, capKbps);
     let rule = "throughput";
@@ -193,28 +221,29 @@
     if (state.kind === "prefetch") {
       // Ablation: adaptive horizon only, rung choice stays throughput-based.
       rule = "prefetch-only-throughput";
-    } else if ((state.kind === "joint" || state.kind === "ml") && state.confidence < 0.25) {
+    } else if ((state.kind === "joint" || state.kind === "ml") && state.confidence < CONFIG.lowConfidence) {
       rule = "fallback-abr";
       if (Number.isInteger(args.baseQuality)) {
         const found = reps.findIndex((rep) => rep.quality === args.baseQuality);
         if (found >= 0) pos = found;
       }
-      if (pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
+      if (pWatch != null && pWatch < CONFIG.lowWatch && seg.start > state.playhead + 0.05) {
         pos = Math.min(pos, 1, reps.length - 1);
       }
-    } else if ((state.kind === "joint" || state.kind === "ml") && pWatch != null && pWatch < 0.45 && seg.start > state.playhead + 0.05) {
+    } else if ((state.kind === "joint" || state.kind === "ml") && pWatch != null && pWatch < CONFIG.lowWatch && seg.start > state.playhead + 0.05) {
       // Module 1 in the decision: a segment the viewer will probably skip
       // never earns an expensive rung, however good the throughput looks.
       pos = Math.min(pos, 1, reps.length - 1);
       rule = "low-watch-probability";
-    } else if (state.kind === "ml" && seg && seg.predVmaf && !(state.content.complexityModel && state.content.complexityModel.version === "proof-1")) {
+    } else if (state.kind === "ml" && seg && seg.predVmaf) {
       const preds = seg.predVmaf;
       const target = mlTargets()[state.mode] ?? ML_TARGETS.balanced;
+      const margin = Number(state.content.complexityModel && state.content.complexityModel.safetyMargin) || 0;
       const predicted = (index) => Number(preds[String(index)] ?? preds[String(reps[index].quality)]);
       let pick = reps.length - 1;
       for (let i = 0; i < reps.length; i += 1) {
         const v = predicted(i);
-        if (Number.isFinite(v) && v >= target) {
+        if (Number.isFinite(v) && v - margin >= target) {
           pick = i;
           break;
         }

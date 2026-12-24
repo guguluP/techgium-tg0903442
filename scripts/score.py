@@ -266,6 +266,12 @@ def score_run(content: dict, run_id: str) -> dict:
         dist_all.write_bytes(dist_all.read_bytes()[: frames * frame_bytes])
         ref_all.write_bytes(ref_all.read_bytes()[: frames * frame_bytes])
         mean_vmaf, mean_ssim = metric_on_yuv(dist_all, ref_all, width, height, fps, frames)
+        dist_all.unlink(missing_ok=True)
+        ref_all.unlink(missing_ok=True)
+        for seg in content["segments"]:
+            for suffix in (".mp4", "-dist.yuv", "-ref.yuv"):
+                leftover = WORK / f"{run_id}-{seg['index']}{suffix}"
+                leftover.unlink(missing_ok=True)
 
     played_seconds = sum(max(0.0, end - start) for start, end in ranges)
     stall_seconds = (player.get("stallMs") or 0) / 1000
@@ -283,6 +289,7 @@ def score_run(content: dict, run_id: str) -> dict:
         "meanVmaf": None if mean_vmaf is None else round(mean_vmaf, 3),
         "meanSsim": None if mean_ssim is None else round(mean_ssim, 5),
         "vmafPerMegabyte": None if mean_vmaf is None or megabytes <= 0 else round(mean_vmaf / megabytes, 3),
+        "qoe": None if mean_vmaf is None or not played_seconds else round(mean_vmaf - 25 * (stall_seconds / played_seconds), 3),
         "stallSeconds": round(stall_seconds, 3),
         "stallRatio": round(stall_seconds / played_seconds, 4) if played_seconds else None,
         "ttffMs": player.get("ttffMs"),

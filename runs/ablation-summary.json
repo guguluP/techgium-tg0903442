@@ -1,0 +1,359 @@
+{
+  "metric": "mean VMAF on played frames / downloaded megabytes, including prefetch that was not watched",
+  "secondary": [
+    "SSIM",
+    "stall seconds",
+    "time to first frame"
+  ],
+  "runs": [
+    {
+      "id": "linear-content",
+      "session": "linear",
+      "policy": "content",
+      "profile": "auto",
+      "mode": "balanced",
+      "trace": "recorded",
+      "status": "ended",
+      "downloadedBytes": 4865178,
+      "playedSeconds": 23.998,
+      "meanVmaf": 87.096,
+      "meanSsim": 0.98468,
+      "vmafPerMegabyte": 17.902,
+      "qoe": 87.096,
+      "stallSeconds": 0.0,
+      "stallRatio": 0.0,
+      "ttffMs": 107,
+      "segments": [
+        {
+          "index": 0,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "0",
+          "bytes": 54918
+        },
+        {
+          "index": 1,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "1",
+          "bytes": 232839
+        },
+        {
+          "index": 2,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "1",
+          "bytes": 228183
+        },
+        {
+          "index": 3,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "1",
+          "bytes": 232576
+        },
+        {
+          "index": 4,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "1",
+          "bytes": 330155
+        },
+        {
+          "index": 5,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 650348
+        },
+        {
+          "index": 6,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 675182
+        },
+        {
+          "index": 7,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 658235
+        },
+        {
+          "index": 8,
+          "class": "simple",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 366018
+        },
+        {
+          "index": 9,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "1",
+          "bytes": 253955
+        },
+        {
+          "index": 10,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 563820
+        },
+        {
+          "index": 11,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 614809
+        }
+      ]
+    },
+    {
+      "id": "linear-prefetch",
+      "session": "linear",
+      "policy": "prefetch",
+      "profile": "auto",
+      "mode": "balanced",
+      "trace": "recorded",
+      "status": "ended",
+      "downloadedBytes": 6990690,
+      "playedSeconds": 23.985,
+      "meanVmaf": 90.811,
+      "meanSsim": 0.98834,
+      "vmafPerMegabyte": 12.99,
+      "qoe": 87.113,
+      "stallSeconds": 3.548,
+      "stallRatio": 0.1479,
+      "ttffMs": 91,
+      "segments": [
+        {
+          "index": 0,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "0",
+          "bytes": 54918
+        },
+        {
+          "index": 1,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "3",
+          "bytes": 647533
+        },
+        {
+          "index": 2,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "3",
+          "bytes": 617133
+        },
+        {
+          "index": 3,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "3",
+          "bytes": 639700
+        },
+        {
+          "index": 4,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 907399
+        },
+        {
+          "index": 5,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 650348
+        },
+        {
+          "index": 6,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 675182
+        },
+        {
+          "index": 7,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 658235
+        },
+        {
+          "index": 8,
+          "class": "simple",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 366018
+        },
+        {
+          "index": 9,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 593939
+        },
+        {
+          "index": 10,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 563820
+        },
+        {
+          "index": 11,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 614809
+        }
+      ]
+    },
+    {
+      "id": "skip-content",
+      "session": "skip",
+      "policy": "content",
+      "profile": "auto",
+      "mode": "balanced",
+      "trace": "recorded",
+      "status": "ended",
+      "downloadedBytes": 4865178,
+      "playedSeconds": 19.316,
+      "meanVmaf": 85.614,
+      "meanSsim": 0.98284,
+      "vmafPerMegabyte": 17.597,
+      "qoe": 85.597,
+      "stallSeconds": 0.013,
+      "stallRatio": 0.0007,
+      "ttffMs": 105,
+      "segments": [
+        {
+          "index": 0,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "0",
+          "bytes": 54918
+        },
+        {
+          "index": 1,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": true,
+          "rep": "1",
+          "bytes": 232839
+        },
+        {
+          "index": 2,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": false,
+          "rep": "1",
+          "bytes": 228183
+        },
+        {
+          "index": 3,
+          "class": "simple",
+          "scene": "Talking head",
+          "played": false,
+          "rep": "1",
+          "bytes": 232576
+        },
+        {
+          "index": 4,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "1",
+          "bytes": 330155
+        },
+        {
+          "index": 5,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 650348
+        },
+        {
+          "index": 6,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 675182
+        },
+        {
+          "index": 7,
+          "class": "complex",
+          "scene": "High detail",
+          "played": true,
+          "rep": "3",
+          "bytes": 658235
+        },
+        {
+          "index": 8,
+          "class": "simple",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 366018
+        },
+        {
+          "index": 9,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "1",
+          "bytes": 253955
+        },
+        {
+          "index": 10,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 563820
+        },
+        {
+          "index": 11,
+          "class": "medium",
+          "scene": "Action",
+          "played": true,
+          "rep": "3",
+          "bytes": 614809
+        }
+      ]
+    }
+  ],
+  "comparisons": []
+}

@@ -128,7 +128,8 @@
       }
     }
   },
-  "adopted": "random_forest",
-  "decision": "adopt random_forest",
+  "adopted": "hist_gradient_boosting",
+  "decision": "adopt hist_gradient_boosting by lower shortfall",
+  "safetyMargin": 8.46,
   "demoPredictions": "models/demo_predictions.json"
 }

@@ -1,0 +1,24 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parse the player and the scripts
+        run: |
+          node --check web/app.js
+          node --check web/policy.js
+          node --check web/pace-sw.js
+          node --check scripts/run_ab.js
+          python3 -m py_compile scripts/*.py server/origin.py

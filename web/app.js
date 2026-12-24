@@ -725,13 +725,13 @@ function settingsFor(policy) {
         fastSwitchEnabled: false,
       },
       abr: {
-        useDefaultABRRules: policy === "baseline" || policy === "prefetch",
-        ABRStrategy: policy === "baseline" || policy === "prefetch" ? "abrDynamic" : "abrThroughput",
+        useDefaultABRRules: policy === "baseline" || policy === "prefetch" || policy === "bola" || policy === "throughput",
+        ABRStrategy: policy === "bola" ? "abrBola" : policy === "throughput" ? "abrThroughput" : "abrDynamic",
         bandwidthSafetyFactor: 0.9,
         initialBitrate: { video: 400 },
         additionalAbrRules: {
           insufficientBufferRule: true,
-          switchHistoryRule: policy === "baseline" || policy === "prefetch",
+          switchHistoryRule: policy === "baseline" || policy === "prefetch" || policy === "bola" || policy === "throughput",
           droppedFramesRule: false,
           abandonRequestsRule: true,
         },

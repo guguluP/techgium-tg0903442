@@ -2,6 +2,10 @@ node_modules/
 work/
 runs/*
 !runs/summary.json
+!runs/repeat-summary.json
+!runs/equal-vmaf.json
+!runs/ablation-summary.json
+!runs/trace-summary.json
 public/index.html
 public/app.js
 public/policy.js
