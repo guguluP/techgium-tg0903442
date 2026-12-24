@@ -1,0 +1,95 @@
+{
+  "curve": [
+    {
+      "rep": "0",
+      "label": "always rung 0",
+      "meanVmaf": 56.69,
+      "bytes": 1259431
+    },
+    {
+      "rep": "1",
+      "label": "always rung 1",
+      "meanVmaf": 78.94,
+      "bytes": 2784202
+    },
+    {
+      "rep": "2",
+      "label": "always rung 2",
+      "meanVmaf": 88.62,
+      "bytes": 4929422
+    },
+    {
+      "rep": "3",
+      "label": "always rung 3",
+      "meanVmaf": 92.8,
+      "bytes": 7358340
+    }
+  ],
+  "byClassAcrossRungs": {
+    "simple": {
+      "n": 20,
+      "meanVmaf": 88.24,
+      "p10Vmaf": 68.95
+    },
+    "complex": {
+      "n": 16,
+      "meanVmaf": 66.49,
+      "p10Vmaf": 26.72
+    },
+    "medium": {
+      "n": 12,
+      "meanVmaf": 81.31,
+      "p10Vmaf": 48.51
+    }
+  },
+  "recordedRuns": [
+    {
+      "id": "linear-baseline",
+      "session": "linear",
+      "policy": "baseline",
+      "meanVmaf": 90.792,
+      "bytes": 6990690,
+      "qoe": null
+    },
+    {
+      "id": "linear-joint",
+      "session": "linear",
+      "policy": "joint",
+      "meanVmaf": 85.923,
+      "bytes": 4634979,
+      "qoe": null
+    },
+    {
+      "id": "skip-baseline",
+      "session": "skip",
+      "policy": "baseline",
+      "meanVmaf": 89.532,
+      "bytes": 6991518,
+      "qoe": null
+    },
+    {
+      "id": "skip-joint",
+      "session": "skip",
+      "policy": "joint",
+      "meanVmaf": 83.035,
+      "bytes": 4462494,
+      "qoe": null
+    }
+  ],
+  "bytesSavedAtEqualVmaf": [
+    {
+      "session": "linear",
+      "jointVmaf": 85.923,
+      "jointBytes": 4634979,
+      "rungSweepBytesAtSameVmaf": 4331730,
+      "bytesSaved": -303249
+    },
+    {
+      "session": "skip",
+      "jointVmaf": 83.035,
+      "jointBytes": 4462494,
+      "rungSweepBytesAtSameVmaf": 3691710,
+      "bytesSaved": -770784
+    }
+  ]
+}

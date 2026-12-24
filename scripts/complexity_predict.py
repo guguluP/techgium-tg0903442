@@ -68,6 +68,8 @@ def attach_predictions(content: dict, mezz: Path) -> bool:
         "features": list(bundle["features"]),
         "trainedOn": meta.get("trainedOn", ""),
         "targets": meta.get("targets") or DEFAULT_TARGETS,
+        "safetyMargin": meta.get("safetyMargin") or 0,
+        "experimental": True,
     }
     print("wrote predVmaf for", len(predicted), "segments")
     return True

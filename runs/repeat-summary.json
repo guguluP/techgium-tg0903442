@@ -1,0 +1,168 @@
+{
+  "runs": [
+    {
+      "session": "linear",
+      "policy": "baseline",
+      "trace": "recorded",
+      "n": 5,
+      "vmaf": {
+        "mean": 90.805,
+        "stdev": 0.01,
+        "min": 90.792,
+        "max": 90.822,
+        "n": 5
+      },
+      "bytes": {
+        "mean": 6990690.0,
+        "stdev": 0.0,
+        "min": 6990690,
+        "max": 6990690,
+        "n": 5
+      },
+      "vmafPerMb": {
+        "mean": 12.99,
+        "stdev": 0.001,
+        "min": 12.988,
+        "max": 12.992,
+        "n": 5
+      },
+      "stallSeconds": {
+        "mean": 1.94,
+        "stdev": 0.021,
+        "min": 1.912,
+        "max": 1.971,
+        "n": 5
+      },
+      "qoe": {
+        "mean": 88.784,
+        "stdev": 0.017,
+        "min": 88.764,
+        "max": 88.807,
+        "n": 5
+      }
+    },
+    {
+      "session": "linear",
+      "policy": "joint",
+      "trace": "recorded",
+      "n": 5,
+      "vmaf": {
+        "mean": 85.922,
+        "stdev": 0.001,
+        "min": 85.921,
+        "max": 85.923,
+        "n": 5
+      },
+      "bytes": {
+        "mean": 4634979.0,
+        "stdev": 0.0,
+        "min": 4634979,
+        "max": 4634979,
+        "n": 5
+      },
+      "vmafPerMb": {
+        "mean": 18.538,
+        "stdev": 0.0,
+        "min": 18.537,
+        "max": 18.538,
+        "n": 5
+      },
+      "stallSeconds": {
+        "mean": 0.262,
+        "stdev": 0.004,
+        "min": 0.255,
+        "max": 0.266,
+        "n": 5
+      },
+      "qoe": {
+        "mean": 85.649,
+        "stdev": 0.004,
+        "min": 85.644,
+        "max": 85.655,
+        "n": 5
+      }
+    },
+    {
+      "session": "skip",
+      "policy": "baseline",
+      "trace": "recorded",
+      "n": 5,
+      "vmaf": {
+        "mean": 89.532,
+        "stdev": 0.0,
+        "min": 89.532,
+        "max": 89.532,
+        "n": 5
+      },
+      "bytes": {
+        "mean": 6991518.0,
+        "stdev": 0.0,
+        "min": 6991518,
+        "max": 6991518,
+        "n": 5
+      },
+      "vmafPerMb": {
+        "mean": 12.806,
+        "stdev": 0.0,
+        "min": 12.806,
+        "max": 12.806,
+        "n": 5
+      },
+      "stallSeconds": {
+        "mean": 6.588,
+        "stdev": 0.008,
+        "min": 6.576,
+        "max": 6.597,
+        "n": 5
+      },
+      "qoe": {
+        "mean": 81.038,
+        "stdev": 0.011,
+        "min": 81.027,
+        "max": 81.055,
+        "n": 5
+      }
+    },
+    {
+      "session": "skip",
+      "policy": "joint",
+      "trace": "recorded",
+      "n": 5,
+      "vmaf": {
+        "mean": 82.989,
+        "stdev": 0.0,
+        "min": 82.989,
+        "max": 82.989,
+        "n": 5
+      },
+      "bytes": {
+        "mean": 4462494.0,
+        "stdev": 0.0,
+        "min": 4462494,
+        "max": 4462494,
+        "n": 5
+      },
+      "vmafPerMb": {
+        "mean": 18.597,
+        "stdev": 0.0,
+        "min": 18.597,
+        "max": 18.597,
+        "n": 5
+      },
+      "stallSeconds": {
+        "mean": 5.612,
+        "stdev": 0.028,
+        "min": 5.561,
+        "max": 5.636,
+        "n": 5
+      },
+      "qoe": {
+        "mean": 75.754,
+        "stdev": 0.035,
+        "min": 75.723,
+        "max": 75.82,
+        "n": 5
+      }
+    }
+  ]
+}

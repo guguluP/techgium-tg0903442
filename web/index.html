@@ -146,10 +146,12 @@
       <label>Policy
         <select id="policy">
           <option value="baseline">Default ABR</option>
+          <option value="throughput">Throughput only</option>
+          <option value="bola">BOLA only</option>
           <option value="joint">Joint policy</option>
           <option value="content">Content-aware only (ablation)</option>
           <option value="prefetch">Prefetch only (ablation)</option>
-          <option value="ml">ML target VMAF</option>
+          <option value="ml">ML target VMAF (experimental)</option>
         </select>
       </label>
       <label>Viewer profile
@@ -157,6 +159,7 @@
           <option value="auto">Auto prior</option>
           <option value="linear">Linear viewer</option>
           <option value="skip-heavy">Skip-heavy viewer</option>
+          <option value="inverted">Inverted prior (wrong on purpose)</option>
         </select>
       </label>
       <label>Preference

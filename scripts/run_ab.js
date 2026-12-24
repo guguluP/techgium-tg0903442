@@ -66,8 +66,27 @@ const variantSuffix = ["PROFILE", "MODE", "TRACE"]
   .filter((key) => process.env[key])
   .map((key) => process.env[key].replace(/[^A-Za-z0-9_-]/g, "-"))
   .join("-");
+if (process.env.ONLY === "ablation") {
+  jobs.splice(0, jobs.length,
+    ["linear", "content", "linear-content"],
+    ["linear", "prefetch", "linear-prefetch"],
+    ["skip", "content", "skip-content"],
+    ["skip", "prefetch", "skip-prefetch"]
+  );
+}
 if (variantSuffix) {
   for (const job of jobs) job[2] = `${job[2]}-${variantSuffix}`;
+}
+const repeats = Math.max(1, Math.min(10, Number(process.env.REPEATS || 1) || 1));
+const schedule = [];
+for (const job of jobs) {
+  if (repeats === 1) schedule.push(job);
+  else for (let n = 1; n <= repeats; n += 1) schedule.push([job[0], job[1], `${job[2]}-r${n}`]);
+}
+if (process.env.RUN_ID) {
+  const wanted = process.env.RUN_ID;
+  const picked = schedule.filter((job) => job[2] === wanted);
+  schedule.splice(0, schedule.length, ...picked);
 }
 
 function startServer() {
@@ -115,7 +134,7 @@ async function runJob(browser, session, policy, run) {
   if (status !== "done") throw new Error(`${run} finished as ${status}`);
 }
 
-for (const [, , run] of jobs) {
+for (const [, , run] of schedule) {
   rmSync(`${root}/runs/${run}-bytes.jsonl`, { force: true });
   rmSync(`${root}/runs/${run}-player.json`, { force: true });
 }
@@ -123,7 +142,7 @@ for (const [, , run] of jobs) {
 const server = startServer();
 try {
   await waitForOrigin();
-  for (const [session, policy, run] of jobs) {
+  for (const [session, policy, run] of schedule) {
     const browser = await puppeteer.launch({
       executablePath: chrome,
       headless: true,

@@ -234,6 +234,22 @@ def write_demo_predictions() -> str:
     return str(DEMO_PATH.relative_to(ROOT))
 
 
+def safety_margin(frame: pd.DataFrame, name: str) -> float:
+    """75th percentile of out-of-fold (prediction - measured). Subtract this before a threshold."""
+    groups = frame["clip"].astype(str).to_numpy()
+    x_full = frame[FEATURE_COLUMNS].to_numpy(dtype=np.float64)
+    y = frame[RUNG_COLS].to_numpy(dtype=np.float64)
+    n_splits = min(5, len(np.unique(groups)))
+    splitter = GroupKFold(n_splits=n_splits)
+    residuals = []
+    for train_idx, test_idx in splitter.split(x_full, y, groups):
+        model = make_estimator(name)
+        model.fit(x_full[train_idx], y[train_idx])
+        pred = np.clip(model.predict(x_full[test_idx]), 0, 100)
+        residuals.append((pred - y[test_idx]).ravel())
+    return float(max(0.0, np.percentile(np.concatenate(residuals), 75)))
+
+
 def beats(candidate: dict, baseline: dict) -> bool:
     return (
         candidate["rungAccuracy"] > baseline["rungAccuracy"]
@@ -248,17 +264,22 @@ def main() -> None:
     report, candidates = evaluate(frame)
     class_base = report["models"]["baseline_crf_class"]
     size_base = report["models"]["baseline_crf_bytes"]
+    # Under-predicting quality is the costly error, so among models that beat
+    # both baselines, keep the one with the smaller VMAF shortfall.
     winner = None
     for name, summary in candidates.items():
         if beats(summary, class_base) and beats(summary, size_base):
-            if winner is None or summary["rungAccuracy"] > candidates[winner]["rungAccuracy"]:
+            if winner is None or summary["meanVmafShortfall"] < candidates[winner]["meanVmafShortfall"]:
                 winner = name
     report["adopted"] = winner
     if winner is None:
         report["decision"] = "tie-or-loss: pixel model did not beat both baselines; class rules stay in force"
         print(report["decision"])
     else:
-        report["decision"] = f"adopt {winner}"
+        report["decision"] = f"adopt {winner} by lower shortfall"
+        margin = round(safety_margin(frame, winner), 2)
+        report["safetyMargin"] = margin
+        print("safety margin", margin)
         model = make_estimator(winner)
         model.fit(frame[FEATURE_COLUMNS].to_numpy(dtype=np.float64), frame[RUNG_COLS].to_numpy(dtype=np.float64))
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -271,6 +292,8 @@ def main() -> None:
                     "version": "1",
                     "trainedOn": f"{frame['clip'].nunique()} clips, {len(frame)} segments",
                     "targets": DEFAULT_TARGETS,
+                    "safetyMargin": margin,
+                    "experimental": True,
                     "libraries": {
                         "numpy": np.__version__,
                     },
