@@ -22,6 +22,8 @@ DEFAULT_TARGETS = {"balanced": 85, "quality": 90, "saver": 75}
 def load_bundle():
     if not MODEL_PATH.exists():
         return None
+    # Register RDBlend before unpickling. joblib resolves it as rd_blend.RDBlend.
+    import rd_blend  # noqa: F401
     import joblib
 
     return joblib.load(MODEL_PATH)

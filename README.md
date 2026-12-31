@@ -44,7 +44,7 @@ ML target VMAF is a separate measurement, not a replacement for the joint headli
 | Linear | ML target VMAF | 3.89 MB | 84.81 | 0.9831 | 21.82 | 0 s | 117 ms |
 | Skip to hard scene | ML target VMAF | 4.29 MB | 82.59 | 0.9796 | 19.26 | 4.95 s | 113 ms |
 
-That ML table is one playback of the earlier random forest, before the safety margin. It is not the headline. Six of the twelve linear segments measured under 85 (82.2, 81.1, 81.7, 77.9, 84.5, 84.8). The trainer now keeps the model with the smaller shortfall, which is hist gradient boosting (shortfall 12.2 against the forest's 15.0, rung accuracy 0.50 against 0.55). A 75th-percentile out-of-fold over-prediction of 8.46 VMAF is subtracted before the threshold. The policy stays labelled experimental. Mean played VMAF on that older linear run was 84.8, under the target.
+That ML table is one playback of the earlier random forest, before the safety margin. It is not the headline. Six of the twelve linear segments measured under 85 (82.2, 81.1, 81.7, 77.9, 84.5, 84.8). The trainer no longer keeps a model for a lower conditional shortfall. That average only counts misses, so it shrinks when a model misses easy segments by a few points and grows again as those misses disappear. On the committed CSVs the reproducible previous best is hist gradient boosting: rung accuracy 0.566, VMAF MAE 10.81, 1.13 extra rungs when it aimed too high. `rd_blend` (version 2) is the model that beats both the class rule and the size-only regressor on rung accuracy, VMAF error, and extra rungs together: accuracy 0.690, MAE 8.68, 0.84 extra rungs. The median out-of-fold residual is -0.14 VMAF, so the flat 8.46 subtraction is not applied. The 75th percentile of over-prediction is 5.18 and is recorded as `overpredictP75`. The policy stays labelled experimental. Mean played VMAF on that older linear run was 84.8, under the target, and that playback has not been re-recorded with version 2.
 
 A combined score sits next to the ratio: QoE = mean VMAF − 25 × (stall seconds / played seconds). On the single runs above it is 88.7 for linear baseline, 85.6 for linear joint, 81.0 for skip baseline and 75.8 for skip joint. The skip joint still gives up about 6.5 VMAF, and a 5 to 6 second stall in a 24 second clip remains a visible weakness. The ratio does not hide that.
 
@@ -128,7 +128,17 @@ python3 scripts/prepare.py
 
 The browser does not run a model. Offline scripts predict each segment's VMAF at the four rungs, and the `ml` policy fetches the lowest rung whose prediction meets the mode target (balanced 85, quality 90, saver 75 until those last two are tuned on validation clips). Bandwidth and buffer caps, Module 1, and the class-rule fallback stay as they are.
 
-`models/complexity_vmaf.joblib` is a random forest trained on 21 public 720p SDR clips and 122 two-second segments. Clip-wise, it chose the rung at a VMAF target of 85 correctly 55 percent of the time, against 38 percent for the CRF-class rule and 38 percent for a size-only model. Mean shortfall when it chose too low a rung was 15.0 VMAF, against 16.1 and 16.0. That is enough for the trainer to keep it, so `complexityModel.version` is `1` and the ML policy uses `predVmaf`. On the held-out demo the complex segments are still predicted a few points high at 1.6 Mbps, so a balanced target of 85 can land below the measured score. HDR, Dolby Vision, and 4K were not labelled. The four-segment proof is no longer the file the player reads.
+`models/complexity_vmaf.joblib` is `rd_blend` version 2, trained on 21 public 720p SDR clips and 122 two-second segments. It does not treat the four rungs as four unrelated regressions. Encode size is passed as log(bytes) and log(bytes) squared, because constant-quality size is the strong complexity signal, and spatial detail, motion, edges and luma are the part that still moves VMAF after size is accounted for. A distance-weighted 8-neighbour model is blended with extra trees, and the four predictions are forced to rise with bitrate. The same five clip-wise folds score every candidate in `scripts/train_complexity.py`.
+
+| Model | Rung accuracy at VMAF 85 | VMAF MAE | Extra rungs |
+|---|---:|---:|---:|
+| CRF class mean | 0.370 | 16.64 | 1.64 |
+| Size-only forest | 0.349 | 11.74 | 1.12 |
+| Random forest | 0.473 | 9.65 | 1.15 |
+| Hist gradient boosting | 0.566 | 10.81 | 1.13 |
+| RD blend (adopted) | **0.690** | **8.68** | **0.84** |
+
+That is 12 points of rung accuracy over the previous reproducible model and 32 points over the class rule, with about 20 percent less VMAF error and about a quarter fewer wasted rungs. A perfect chooser still sits 5.81 VMAF under the target on average, because 25 of the 122 segments never reach 85 even at 2.4 Mbps. The blend's average shortfall on every segment is 6.29, against 6.23 for hist gradient boosting and 8.29 for the size-only forest. The older README figures of 55 percent and a 15.0 shortfall do not reproduce from the committed CSVs. `complexityModel.version` is `2`. The hosted `web/content.json` still carries version 1 `predVmaf` until `prepare.py` is run against the mezzanine. HDR, Dolby Vision, and 4K were not labelled.
 
 ```bash
 python3 -m venv .venv-ml && . .venv-ml/bin/activate
@@ -141,7 +151,7 @@ ML=1 node scripts/run_ab.js
 python3 scripts/score.py linear-ml skip-ml
 ```
 
-`train_complexity.py` keeps the model only when clip-wise rung choice and VMAF shortfall beat both the CRF-class rule and a regressor trained on CRF size alone. The 4K ladder is not in this tree; it waits on those measured 720p results. Phase 6 in the plan stays a separate branch.
+`train_complexity.py` keeps a model only when clip-wise rung accuracy, VMAF error, and extra rungs all beat both the CRF-class rule and a regressor trained on CRF size alone. Conditional shortfall is still reported, but it is not the adoption score. The 4K ladder is not in this tree; it waits on those measured 720p results. Phase 6 in the plan stays a separate branch.
 
 ## Picture and metadata
 

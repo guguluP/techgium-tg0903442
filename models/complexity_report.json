@@ -26,110 +26,147 @@
   "target": 85,
   "models": {
     "baseline_crf_class": {
-      "rungAccuracy": 0.37891415830546266,
-      "meanVmafShortfall": 16.069200000000002,
-      "meanExtraRungs": 1.536783988957902,
-      "mae": 16.948813645261545
+      "rungAccuracy": 0.37015830546265327,
+      "meanVmafShortfall": 26.5894,
+      "meanShortfallAll": 5.880154492753623,
+      "meanExtraRungs": 1.6411236958551538,
+      "mae": 16.644409071013165
     },
     "baseline_crf_bytes": {
-      "rungAccuracy": 0.38443701226309923,
-      "meanVmafShortfall": 16.04762626262626,
-      "meanExtraRungs": 1.2619607843137255,
-      "mae": 11.839340108890601,
+      "rungAccuracy": 0.3488160535117057,
+      "meanVmafShortfall": 19.053400932400933,
+      "meanShortfallAll": 8.287036755852842,
+      "meanExtraRungs": 1.1197860962566843,
+      "mae": 11.737784936693732,
       "perRung": {
         "r0": {
-          "mae": 15.981261707635397,
-          "rmse": 18.604931841306374
+          "mae": 15.155351239611623,
+          "rmse": 17.82197403817117
         },
         "r1": {
-          "mae": 13.832474076460382,
-          "rmse": 17.55301191584505
+          "mae": 13.719155785584116,
+          "rmse": 17.77772960224521
         },
         "r2": {
-          "mae": 9.983500063571237,
-          "rmse": 13.597921904026819
+          "mae": 10.21584332353904,
+          "rmse": 15.317197095367892
         },
         "r3": {
-          "mae": 7.560124587895385,
-          "rmse": 10.827762079283067
+          "mae": 7.860789398040152,
+          "rmse": 13.253359643995882
         }
       }
     },
     "random_forest": {
-      "rungAccuracy": 0.5470590858416945,
-      "meanVmafShortfall": 15.004227272727272,
-      "meanExtraRungs": 1.1066666666666667,
-      "mae": 10.202621294686637,
+      "rungAccuracy": 0.4731973244147157,
+      "meanVmafShortfall": 21.742372180451127,
+      "meanShortfallAll": 7.266203355629878,
+      "meanExtraRungs": 1.151904761904762,
+      "mae": 9.652228332664878,
       "perRung": {
         "r0": {
-          "mae": 12.231079405426176,
-          "rmse": 14.875416896806911
+          "mae": 12.110243485102556,
+          "rmse": 14.51863731759991
         },
         "r1": {
-          "mae": 12.370317444362868,
-          "rmse": 15.597408302923393
+          "mae": 11.397659982515929,
+          "rmse": 14.999094848748285
         },
         "r2": {
-          "mae": 8.895395865188949,
-          "rmse": 11.981350104285744
+          "mae": 8.56985262053273,
+          "rmse": 12.419547825709454
         },
         "r3": {
-          "mae": 7.313692463768544,
-          "rmse": 10.271892844315083
+          "mae": 6.531157242508293,
+          "rmse": 10.43483065671791
         }
       }
     },
     "hist_gradient_boosting": {
-      "rungAccuracy": 0.5043634336677816,
-      "meanVmafShortfall": 12.183733333333333,
-      "meanExtraRungs": 1.0910714285714285,
-      "mae": 11.14209298452498,
+      "rungAccuracy": 0.5663132664437012,
+      "meanVmafShortfall": 18.262371428571427,
+      "meanShortfallAll": 6.234212552954292,
+      "meanExtraRungs": 1.13,
+      "mae": 10.813581793141916,
       "perRung": {
         "r0": {
-          "mae": 13.442224271888374,
-          "rmse": 16.213942967616884
+          "mae": 12.323762320497995,
+          "rmse": 15.249851587274879
         },
         "r1": {
-          "mae": 12.874802497584971,
-          "rmse": 16.38108189730429
+          "mae": 11.983124267412961,
+          "rmse": 16.325000163454526
         },
         "r2": {
-          "mae": 9.976457439248085,
-          "rmse": 13.909690511609956
+          "mae": 9.99419627233304,
+          "rmse": 15.228743310121095
         },
         "r3": {
-          "mae": 8.27488772937849,
-          "rmse": 12.173631627923296
+          "mae": 8.953244312323665,
+          "rmse": 14.132038827590353
         }
       }
     },
     "gradient_boosting": {
-      "rungAccuracy": 0.5073991081382385,
-      "meanVmafShortfall": 13.786175757575759,
-      "meanExtraRungs": 1.1622222222222223,
-      "mae": 10.776808645260795,
+      "rungAccuracy": 0.5173221850613154,
+      "meanVmafShortfall": 18.235033333333337,
+      "meanShortfallAll": 7.064476688963211,
+      "meanExtraRungs": 1.1416666666666666,
+      "mae": 9.550878521668107,
       "perRung": {
         "r0": {
-          "mae": 12.171413430248174,
-          "rmse": 14.800239586321041
+          "mae": 12.164354959629282,
+          "rmse": 14.528036064582835
         },
         "r1": {
-          "mae": 12.548564344799912,
-          "rmse": 15.64775714744026
+          "mae": 11.090381781594115,
+          "rmse": 14.270070004071872
         },
         "r2": {
-          "mae": 10.201547865379002,
-          "rmse": 13.563319144479
+          "mae": 8.478330532504556,
+          "rmse": 12.063347996124142
         },
         "r3": {
-          "mae": 8.185708940616092,
-          "rmse": 11.559792203040768
+          "mae": 6.470446812944479,
+          "rmse": 10.237358870784806
+        }
+      }
+    },
+    "rd_blend": {
+      "rungAccuracy": 0.6895663322185062,
+      "meanVmafShortfall": 19.197111111111113,
+      "meanShortfallAll": 6.29415171683389,
+      "meanExtraRungs": 0.8400000000000001,
+      "mae": 8.677772009259206,
+      "perRung": {
+        "r0": {
+          "mae": 10.108457500426814,
+          "rmse": 12.349423315040797
+        },
+        "r1": {
+          "mae": 9.167041114426263,
+          "rmse": 13.210403630140869
+        },
+        "r2": {
+          "mae": 8.181902015056787,
+          "rmse": 12.544483407958577
+        },
+        "r3": {
+          "mae": 7.253687407126966,
+          "rmse": 11.631208901936102
         }
       }
     }
   },
-  "adopted": "hist_gradient_boosting",
-  "decision": "adopt hist_gradient_boosting by lower shortfall",
-  "safetyMargin": 8.46,
-  "demoPredictions": "models/demo_predictions.json"
+  "oracleFloor": {
+    "rungAccuracy": 1.0,
+    "meanShortfallAll": 5.807213114754099,
+    "note": "meanShortfallAll is the average VMAF left below the target, counting zeros when the pick meets it. Conditional meanVmafShortfall ignores correct picks and rises toward the hard-segment misses as accuracy improves, so it is not the adoption score."
+  },
+  "adopted": "rd_blend",
+  "decision": "adopt rd_blend by rung accuracy, then lower VMAF error",
+  "overpredictP75": 5.18,
+  "residualMedian": -0.14,
+  "safetyMargin": 0.0,
+  "demoPredictions": "skipped: mezzanine missing (/tmp/tg0903442/work/mezzanine.mp4)"
 }
